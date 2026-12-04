@@ -162,3 +162,34 @@ def test_language(client):
     assert prefs["language"] == ""
     saved = client.put("/api/settings/preferences", json={**prefs, "language": "en"}, headers=H)
     assert saved.json()["preferences"]["language"] == "en"
+
+
+def test_workday_balance(client, monkeypatch):
+    monkeypatch.setattr("app.main.today", lambda: date(2026, 11, 5))  # jueves
+    client.post("/api/auth/setup", json={"password": "secreta123"}, headers=H)
+    assert client.get("/api/planning/week").json()["workday_balance"] is None  # todavía sin horas
+    good = {"base_url": "https://lisdata.atlassian.net", "email": "a@b.es", "token": "t0ken-secreto"}
+    client.put("/api/settings/jira", json=good, headers=H)
+    assert client.post("/api/sync", headers=H).status_code == 200
+    client.post("/api/calendar/days-off", headers=H,
+                json={"start_date": "2026-01-01", "end_date": "2026-01-01", "kind": "holiday"})
+
+    template = (525, 525, 525, 525, 390, 0, 0)
+    expected = sum(template[date.fromordinal(n).weekday()]
+                   for n in range(date(2026, 1, 2).toordinal(), date(2026, 11, 5).toordinal()))
+    got = client.get("/api/planning/week").json()["workday_balance"]
+    assert (got["since"], got["until"]) == ("2026-01-01", "2026-11-04")
+    assert got["logged"] == 225                       # proyectos e internas
+    assert got["capacity"] == expected                # el festivo no cuenta y hoy tampoco
+    assert got["balance"] == 225 - expected
+    assert len(got["months"]) == 11 and got["months"][-1]["balance"] == got["balance"]
+    assert got["days_left"] == 2 and not got["next_week"]  # jueves y viernes
+    assert got["per_day"] == round((expected - 225) / 2)
+
+    monkeypatch.setattr("app.main.today", lambda: date(2026, 11, 7))  # sábado: se reparte en la semana siguiente
+    weekend = client.get("/api/planning/week").json()["workday_balance"]
+    assert weekend["next_week"] and weekend["days_left"] == 5
+
+    monkeypatch.setattr("app.main.today", lambda: date(2027, 1, 1))  # cada año empieza de cero
+    fresh = client.get("/api/planning/week").json()["workday_balance"]
+    assert fresh["balance"] == 0 and fresh["months"] == []

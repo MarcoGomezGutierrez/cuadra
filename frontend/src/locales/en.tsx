@@ -41,6 +41,21 @@ const en: Dictionary = {
     byProject: 'Week by project', allocation: 'Allocation', recommended: 'Recommended', pending: 'Remaining',
     noHours: 'No hours this week.', noProjects: 'No projects are allocated this week.', days: 'Days', nothing: 'Nothing this week.',
   },
+  workday: {
+    title: 'Working time balance',
+    owed: (h) => `You are ${h} short.`,
+    surplus: (h) => `You are ${h} ahead.`,
+    even: 'You are even with your working time.',
+    more: (h, days, nextWeek) =>
+      `To get back to zero ${nextWeek ? 'next week' : 'this week'}: ${h} more per day ${days === 1 ? 'on the remaining working day' : `over ${days} working days`}.`,
+    less: (h, days, nextWeek) =>
+      `To get back to zero ${nextWeek ? 'next week' : 'this week'}: ${h} less per day ${days === 1 ? 'on the remaining working day' : `over ${days} working days`}.`,
+    tooMuch: (h, nextWeek) =>
+      `Too much to make up ${nextWeek ? 'next week' : 'this week'} (it would be ${h} per day). Check the breakdown for missing holidays, vacation or 7h days.`,
+    period: (from, to, logged, capacity) =>
+      `From ${from} to ${to}: ${logged} logged out of ${capacity} working time. Today is not counted.`,
+    byMonth: 'Monthly breakdown', month: 'Month', working: 'Working time', difference: 'Difference', running: 'Running total',
+  },
   advice: {
     balanced: 'Up to date.',
     behind: (gap) => `${gap} behind overall.`,

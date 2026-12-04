@@ -35,10 +35,16 @@ export type WeekProject = {
   outlook: 'balanced' | 'this_week' | 'before_end' | 'unrecoverable' | 'open'; weeks_to_balance: number | null; issues: Issue[]
 }
 export type SyncInfo = { at: string; ok: boolean; message: string } | null
+export type WorkdayBalance = {
+  since: string; until: string; capacity: number; logged: number; balance: number
+  months: { month: string; capacity: number; logged: number; difference: number; balance: number }[]
+  days_left: number; next_week: boolean; per_day: number | null
+}
 export type Week = {
   start: string; end: string; today: string; is_current: boolean
   kpis: Record<'capacity' | 'logged' | 'recommended' | 'other' | 'remaining' | 'missing_elapsed' | 'balance' | 'today_capacity' | 'today_logged', number>
   projects: WeekProject[]; other: Other[]; days: { date: string; capacity: number; logged: number }[]; last_sync: SyncInfo
+  workday_balance: WorkdayBalance | null
 }
 export type Report = {
   start: string; end: string; capacity: number; logged: number; other: Other[]

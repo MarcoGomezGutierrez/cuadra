@@ -75,7 +75,7 @@ tr.detail td { padding-top: 0; white-space: normal; font-size: .85rem; }
 .alert { padding: .65rem .9rem; border-radius: 8px; border: 1px solid; }
 .alert.error { color: var(--over); } .alert.success { color: var(--ok); } .alert.info { border-color: var(--accent); }
 .guide { border: 1px solid var(--line); border-radius: 8px; padding: .6rem .9rem; }
-.guide summary { cursor: pointer; font-weight: 600; }
+.guide summary, .card details summary { cursor: pointer; font-weight: 600; }
 .guide ol, .guide ul { margin: .35rem 0; padding-left: 1.4rem; }
 .tabs { display: flex; gap: .4rem; flex-wrap: wrap; }
 .year-label { align-self: center; min-width: 3.5rem; text-align: center; }

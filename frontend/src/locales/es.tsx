@@ -40,6 +40,21 @@ const es = {
     byProject: 'Semana por proyecto', allocation: 'Asignación', recommended: 'Recomendado', pending: 'Pendiente',
     noHours: 'Sin horas esta semana.', noProjects: 'No hay proyectos con asignación esta semana.', days: 'Días', nothing: 'Nada esta semana.',
   },
+  workday: {
+    title: 'Balance de jornada',
+    owed: (h: string) => `Llevas ${h} de menos.`,
+    surplus: (h: string) => `Llevas ${h} de más.`,
+    even: 'Vas al día con tu jornada.',
+    more: (h: string, days: number, nextWeek: boolean) =>
+      `Para dejarlo a cero ${nextWeek ? 'la semana que viene' : 'esta semana'}: ${h} más al día ${days === 1 ? 'en el día laborable que queda' : `durante ${days} días laborables`}.`,
+    less: (h: string, days: number, nextWeek: boolean) =>
+      `Para dejarlo a cero ${nextWeek ? 'la semana que viene' : 'esta semana'}: ${h} menos al día ${days === 1 ? 'en el día laborable que queda' : `durante ${days} días laborables`}.`,
+    tooMuch: (h: string, nextWeek: boolean) =>
+      `Es demasiado para compensarlo ${nextWeek ? 'la semana que viene' : 'esta semana'} (serían ${h} al día). Revisa en el desglose si faltan festivos, vacaciones o jornadas de 7h.`,
+    period: (from: string, to: string, logged: string, capacity: string) =>
+      `Del ${from} al ${to}: ${logged} imputadas de ${capacity} de jornada. Hoy no cuenta.`,
+    byMonth: 'Desglose por meses', month: 'Mes', working: 'Jornada', difference: 'Diferencia', running: 'Acumulado',
+  },
   advice: {
     balanced: 'Al día.',
     behind: (gap: string) => `Faltan ${gap} acumuladas.`,
