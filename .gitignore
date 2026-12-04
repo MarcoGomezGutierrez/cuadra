@@ -8,3 +8,4 @@ backups/
 errores.txt
 *.log
 *.sql
+.venv/
