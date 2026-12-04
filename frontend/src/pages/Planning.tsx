@@ -3,6 +3,7 @@ import { api, type Settings, type Week, type WeekProject } from '../api'
 import { hm, iso, longDate, parse, shiftDays, shortDate } from '../format'
 import { t } from '../i18n'
 import { Alert, Badge, Bar, Dot, issueUrl, Kpi, Page, useLoad } from '../ui'
+import WorkdayBalanceCard from '../WorkdayBalanceCard'
 
 function advice(p: WeekProject): string {
   const behind = p.debt > 0
@@ -71,6 +72,8 @@ export default function Planning() {
           <Kpi label={t.common.internal} value={hm(k.other)} hint={t.planning.outsideProjects} />
           <Kpi label={t.planning.balance} value={hm(Math.abs(k.balance))} hint={k.balance > 0 ? t.planning.missing : t.planning.extra} tone={k.balance < 0 ? 'over' : 'ok'} />
         </section>
+
+        {data.workday_balance && <WorkdayBalanceCard data={data.workday_balance} />}
 
         {data.is_current && (
           <section className="card">

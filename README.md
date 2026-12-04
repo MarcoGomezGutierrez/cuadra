@@ -10,6 +10,7 @@ The interface is available in **English** and **Spanish**. Choose it on the firs
 
 - Projects with an allocation percentage split into dated phases (changing it does not rewrite the past).
 - Daily and weekly plan, plus week, month, quarter and custom date range reports.
+- Working time balance since 1 January: hours logged compared with your working day.
 - Over/under indicators and a weekly rebalancing recommendation.
 - Configurable working week, special periods (for example, shorter summer days) and a yearly calendar for holidays, vacations and absences.
 - History of finished projects, light and dark themes, English and Spanish.

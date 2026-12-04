@@ -56,6 +56,46 @@ class Snapshot:
                 totals[(w.issue_key, w.issue_summary)] += w.seconds / 60
         return [{"key": k, "summary": s, "minutes": round(m)} for (k, s), m in sorted(totals.items(), key=lambda x: -x[1])]
 
+    def workday_balance(self, today: date) -> dict | None:
+        """Horas imputadas (todas, también las internas) frente a la jornada, del 1 de enero hasta ayer.
+
+        Es informativo: no influye en las recomendaciones por proyecto.
+        """
+        if not self.worklogs:
+            return None  # sin leer Jira parecería que se debe todo el año
+        since, until = date(today.year, 1, 1), today - timedelta(days=1)
+        per_day: dict[date, float] = defaultdict(float)
+        for w in self.worklogs:
+            if since <= w.day <= until:
+                per_day[w.day] += w.seconds / 60
+
+        months, running = [], 0.0
+        first = since
+        while first <= until:
+            following = (first + timedelta(days=32)).replace(day=1)
+            last = min(following - timedelta(days=1), until)
+            capacity = self.cal.capacity_between(first, last)
+            done = sum(per_day.get(d, 0) for d in engine.days(first, last))
+            running += done - capacity
+            months.append({"month": first.strftime("%Y-%m"), "capacity": round(capacity), "logged": round(done),
+                           "difference": round(done - capacity), "balance": round(running)})
+            first = following
+
+        # Días en los que repartir la compensación: lo que queda de semana (hoy incluido) o, si no queda, la siguiente.
+        sunday = engine.monday_of(today) + timedelta(days=6)
+        remaining = [d for d in engine.days(today, sunday) if self.cal.capacity(d) > 0]
+        next_week = not remaining
+        if next_week:
+            remaining = [d for d in engine.days(sunday + timedelta(days=1), sunday + timedelta(days=7))
+                         if self.cal.capacity(d) > 0]
+        return {
+            "since": since.isoformat(), "until": until.isoformat(),
+            "capacity": round(self.cal.capacity_between(since, until)), "logged": round(sum(per_day.values())),
+            "balance": round(running), "months": months,
+            "days_left": len(remaining), "next_week": next_week,
+            "per_day": round(-running / len(remaining)) if remaining else None,
+        }
+
     def week(self, ref: date, today: date) -> dict:
         start = engine.monday_of(ref)
         end = start + timedelta(days=6)
@@ -126,6 +166,7 @@ class Snapshot:
             "projects": rows,
             "other": others,
             "days": day_rows,
+            "workday_balance": self.workday_balance(today),
             "last_sync": self.sync_info(),
         }
 
