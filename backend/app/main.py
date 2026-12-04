@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import delete, select
@@ -91,6 +91,11 @@ class Preferences(BaseModel):
     accent: str = Field(pattern=COLOR)
     sidebar: str = Field(pattern=COLOR)
     language: Literal["", "es", "en"] = ""  # vacío = el del navegador
+
+
+class BalanceAdjustment(BaseModel):
+    minutes: int = Field(ge=-20000, le=20000)  # 0 = quitar el ajuste
+    note: str = Field(default="", max_length=200)
 
 
 class JiraIn(BaseModel):
@@ -293,6 +298,19 @@ def report(start: date, end: date, db: Session = Depends(get_db)):
     if end < start or end - start > timedelta(days=400):
         raise HTTPException(422, tr("Rango de fechas no válido", "Invalid date range"))
     return planning.Snapshot(db).report(start, end, today())
+
+
+@private.put("/planning/balance-adjustments/{month}")
+def put_balance_adjustment(body: BalanceAdjustment, month: str = Path(pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
+                           db: Session = Depends(get_db)):
+    """Corrige el balance de jornada de un mes (horas mal imputadas que ya no se pueden cambiar en Jira)."""
+    adjustments = dict(settings_store.read(db, "balance")["adjustments"])
+    if body.minutes:
+        adjustments[month] = {"minutes": body.minutes, "note": body.note.strip()}
+    else:
+        adjustments.pop(month, None)
+    settings_store.write(db, "balance", {"adjustments": adjustments})
+    return {"ok": True}
 
 
 @private.post("/sync")

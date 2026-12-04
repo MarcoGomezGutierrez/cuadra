@@ -22,6 +22,7 @@ def calendar(db: Session) -> engine.Calendar:
 
 class Snapshot:
     def __init__(self, db: Session):
+        self.db = db
         self.cal = calendar(db)
         self.projects = list(db.scalars(select(Project).order_by(Project.name)))
         self.worklogs = list(db.scalars(select(Worklog)))
@@ -69,16 +70,21 @@ class Snapshot:
             if since <= w.day <= until:
                 per_day[w.day] += w.seconds / 60
 
-        months, running = [], 0.0
+        adjustments = settings_store.read(self.db, "balance")["adjustments"]
+        months, running, adjusted = [], 0.0, 0
         first = since
         while first <= until:
             following = (first + timedelta(days=32)).replace(day=1)
             last = min(following - timedelta(days=1), until)
             capacity = self.cal.capacity_between(first, last)
             done = sum(per_day.get(d, 0) for d in engine.days(first, last))
-            running += done - capacity
-            months.append({"month": first.strftime("%Y-%m"), "capacity": round(capacity), "logged": round(done),
-                           "difference": round(done - capacity), "balance": round(running)})
+            month = first.strftime("%Y-%m")
+            fix = adjustments.get(month, {})
+            running += done - capacity + fix.get("minutes", 0)
+            adjusted += fix.get("minutes", 0)
+            months.append({"month": month, "capacity": round(capacity), "logged": round(done),
+                           "difference": round(done - capacity), "adjustment": fix.get("minutes", 0),
+                           "note": fix.get("note", ""), "balance": round(running)})
             first = following
 
         # Días en los que repartir la compensación: lo que queda de semana (hoy incluido) o, si no queda, la siguiente.
@@ -91,7 +97,7 @@ class Snapshot:
         return {
             "since": since.isoformat(), "until": until.isoformat(),
             "capacity": round(self.cal.capacity_between(since, until)), "logged": round(sum(per_day.values())),
-            "balance": round(running), "months": months,
+            "balance": round(running), "adjustment": adjusted, "months": months,
             "days_left": len(remaining), "next_week": next_week,
             "per_day": round(-running / len(remaining)) if remaining else None,
         }

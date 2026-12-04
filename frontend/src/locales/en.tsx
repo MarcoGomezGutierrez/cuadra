@@ -55,6 +55,11 @@ const en: Dictionary = {
     period: (from, to, logged, capacity) =>
       `From ${from} to ${to}: ${logged} logged out of ${capacity} working time. Today is not counted.`,
     byMonth: 'Monthly breakdown', month: 'Month', working: 'Working time', difference: 'Difference', running: 'Running total',
+    adjustment: 'Adjustment', adjust: 'Adjust', adjustMonth: (month) => `Adjust ${month}`,
+    amount: 'Hours', reason: 'Reason (optional)', reasonExample: 'Logged wrong in Jira, complete in Sesame',
+    save: 'Save', remove: 'Remove adjustment', cancel: 'Cancel', invalid: 'Invalid hours. Examples: 4h 10m, 4:10, -45m',
+    help: 'A positive value makes up for hours you worked that are not in Jira; use "-" to take away hours logged in excess. Jira is not modified.',
+    includes: (h) => `Includes ${h} of manual adjustments.`,
   },
   advice: {
     balanced: 'Up to date.',

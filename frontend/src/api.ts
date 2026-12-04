@@ -36,8 +36,8 @@ export type WeekProject = {
 }
 export type SyncInfo = { at: string; ok: boolean; message: string } | null
 export type WorkdayBalance = {
-  since: string; until: string; capacity: number; logged: number; balance: number
-  months: { month: string; capacity: number; logged: number; difference: number; balance: number }[]
+  since: string; until: string; capacity: number; logged: number; balance: number; adjustment: number
+  months: { month: string; capacity: number; logged: number; difference: number; adjustment: number; note: string; balance: number }[]
   days_left: number; next_week: boolean; per_day: number | null
 }
 export type Week = {
