@@ -79,6 +79,9 @@ const es = {
   },
   reports: {
     title: 'Informes', week: 'Semana', month: 'Mes', quarter: 'Trimestre', quarterShort: 'T',
+    custom: 'Rango', from: 'Desde', to: 'Hasta', pickDates: 'Elige las dos fechas.',
+    endBeforeStart: 'La fecha final no puede ser anterior a la inicial.',
+    tooLong: (days: number) => `El rango no puede superar los ${days} días.`,
     capacity: 'Jornada del periodo', ofWorkday: (pct: number) => `${pct}% de la jornada`,
     byProject: 'Por proyecto', assignedToDate: 'Asignado hasta ayer', margin: 'Margen', noData: 'Sin datos en este periodo.',
     byWeek: 'Imputado por semana',
