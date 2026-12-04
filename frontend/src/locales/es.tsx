@@ -54,6 +54,11 @@ const es = {
     period: (from: string, to: string, logged: string, capacity: string) =>
       `Del ${from} al ${to}: ${logged} imputadas de ${capacity} de jornada. Hoy no cuenta.`,
     byMonth: 'Desglose por meses', month: 'Mes', working: 'Jornada', difference: 'Diferencia', running: 'Acumulado',
+    adjustment: 'Ajuste', adjust: 'Ajustar', adjustMonth: (month: string) => `Ajustar ${month}`,
+    amount: 'Horas', reason: 'Motivo (opcional)', reasonExample: 'Mal imputado en Jira, completo en Sesame',
+    save: 'Guardar', remove: 'Quitar ajuste', cancel: 'Cancelar', invalid: 'Horas no válidas. Ejemplos: 4h 10m, 4:10, -45m',
+    help: 'En positivo compensa horas que trabajaste y no están en Jira; con «-» resta horas imputadas de más. Jira no se modifica.',
+    includes: (h: string) => `Incluye ${h} de ajustes manuales.`,
   },
   advice: {
     balanced: 'Al día.',

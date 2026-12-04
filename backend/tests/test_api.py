@@ -186,6 +186,20 @@ def test_workday_balance(client, monkeypatch):
     assert got["days_left"] == 2 and not got["next_week"]  # jueves y viernes
     assert got["per_day"] == round((expected - 225) / 2)
 
+    # ajuste manual de un mes con horas mal imputadas
+    url = "/api/planning/balance-adjustments/2026-03"
+    assert client.put(url, json={"minutes": 250, "note": "Sesame completo"}, headers=H).status_code == 200
+    assert client.put("/api/planning/balance-adjustments/2026-04", json={"minutes": -30}, headers=H).status_code == 200
+    adjusted = client.get("/api/planning/week").json()["workday_balance"]
+    march = adjusted["months"][2]
+    assert (march["adjustment"], march["note"], march["difference"]) == (250, "Sesame completo", got["months"][2]["difference"])
+    assert adjusted["adjustment"] == 220 and adjusted["balance"] == got["balance"] + 220
+    assert adjusted["logged"] == got["logged"]  # lo leído de Jira no cambia
+    assert client.put(url, json={"minutes": 0}, headers=H).status_code == 200
+    assert client.get("/api/planning/week").json()["workday_balance"]["adjustment"] == -30
+    assert client.put("/api/planning/balance-adjustments/2026-13", json={"minutes": 1}, headers=H).status_code == 422
+    assert client.put(url, json={"minutes": 1}).status_code == 403  # sin cabecera
+
     monkeypatch.setattr("app.main.today", lambda: date(2026, 11, 7))  # sábado: se reparte en la semana siguiente
     weekend = client.get("/api/planning/week").json()["workday_balance"]
     assert weekend["next_week"] and weekend["days_left"] == 5

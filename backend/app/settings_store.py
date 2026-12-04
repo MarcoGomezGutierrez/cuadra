@@ -9,6 +9,8 @@ DEFAULTS: dict[str, dict] = {
     "planning": {"under_pct": 20, "max_shift_pct": 25, "max_extra_minutes": 0},
     "preferences": {"theme": "light", "accent": "#0b5fff", "sidebar": "#0b1f3a", "language": ""},
     "jira": {"base_url": "https://lisdata.atlassian.net", "email": "", "token": "", "account_id": "", "account_name": ""},
+    # Correcciones manuales del balance de jornada: {"2026-03": {"minutes": 250, "note": "..."}}
+    "balance": {"adjustments": {}},
     "calendar": {"url": "", "keywords": ["vacaciones", "ausencia", "baja", "permiso", "festivo"]},
 }
 

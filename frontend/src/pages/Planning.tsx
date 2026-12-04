@@ -73,7 +73,7 @@ export default function Planning() {
           <Kpi label={t.planning.balance} value={hm(Math.abs(k.balance))} hint={k.balance > 0 ? t.planning.missing : t.planning.extra} tone={k.balance < 0 ? 'over' : 'ok'} />
         </section>
 
-        {data.workday_balance && <WorkdayBalanceCard data={data.workday_balance} />}
+        {data.workday_balance && <WorkdayBalanceCard data={data.workday_balance} onChange={reload} />}
 
         {data.is_current && (
           <section className="card">

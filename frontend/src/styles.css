@@ -24,6 +24,7 @@ input[type="color"] { padding: 2px; width: 3.5rem; height: 2.3rem; }
 label { display: flex; flex-direction: column; gap: .25rem; font-size: .85rem; color: var(--muted); }
 label input, label select { color: var(--text); font-size: .95rem; }
 .short { width: 5.5rem; }
+small.note { display: block; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
 label.inline { flex-direction: row; align-items: center; gap: .4rem; }
 .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh; }
 .sidebar { background: var(--sidebar); color: #fff; padding: 1.25rem .9rem; display: flex; flex-direction: column; gap: 1.25rem; position: sticky; top: 0; height: 100vh; }
