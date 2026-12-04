@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from .config import env
 from .db import get_db
+from .i18n import tr
 from .models import User
 
 COOKIE = "cuadra_session"
@@ -28,7 +29,7 @@ def check_password(password: str, hashed: str) -> bool:
     now = time.monotonic()
     _failures[:] = [t for t in _failures if now - t < 300]
     if len(_failures) >= 8:
-        raise HTTPException(429, "Demasiados intentos. Espera unos minutos.")
+        raise HTTPException(429, tr("Demasiados intentos. Espera unos minutos.", "Too many attempts. Wait a few minutes."))
     try:
         hasher.verify(hashed, password)
         _failures.clear()
@@ -50,7 +51,7 @@ def decrypt(token: str) -> str:
     try:
         return Fernet(base64.urlsafe_b64encode(_key("fernet"))).decrypt(token.encode()).decode()
     except InvalidToken as exc:
-        raise HTTPException(400, "No se puede descifrar el secreto guardado. Vuelve a introducirlo.") from exc
+        raise HTTPException(400, tr("No se puede descifrar el secreto guardado. Vuelve a introducirlo.", "The stored secret cannot be decrypted. Enter it again.")) from exc
 
 
 def start_session(response: Response, user: User) -> None:
@@ -68,4 +69,4 @@ def current_user(db: Session = Depends(get_db), cuadra_session: str | None = Coo
                 return user
         except jwt.PyJWTError:
             pass
-    raise HTTPException(401, "Sesión no válida")
+    raise HTTPException(401, tr("Sesión no válida", "Invalid session"))

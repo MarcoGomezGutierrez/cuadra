@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, type History, type Project } from '../api'
 import { hm, longDate, parse } from '../format'
+import { t } from '../i18n'
 import { Alert, Bar, Dot, Page, useLoad } from '../ui'
 
 function Detail({ id }: { id: number }) {
@@ -9,13 +10,13 @@ function Detail({ id }: { id: number }) {
   return (
     <>
       <section className="card scroll">
-        <h2><Dot color={data.color} />{data.name} · {hm(data.total_logged)} imputadas</h2>
+        <h2><Dot color={data.color} />{data.name} · {t.history.totalLogged(hm(data.total_logged))}</h2>
         <table>
-          <thead><tr><th>Fase</th><th>%</th><th>Asignado</th><th>Imputado</th><th className="wide">Real vs. asignado</th></tr></thead>
+          <thead><tr><th>{t.history.phase}</th><th>%</th><th>{t.common.assigned}</th><th>{t.common.logged}</th><th className="wide">{t.common.realVsAssigned}</th></tr></thead>
           <tbody>
             {data.phases.map((f) => (
               <tr key={f.start}>
-                <td>{longDate(f.start)} – {f.end ? longDate(f.end) : 'abierta'}</td><td>{f.percent}%</td><td>{hm(f.target)}</td><td>{hm(f.logged)}</td>
+                <td>{longDate(f.start)} – {f.end ? longDate(f.end) : t.history.open}</td><td>{f.percent}%</td><td>{hm(f.target)}</td><td>{hm(f.logged)}</td>
                 <td><Bar logged={f.logged} target={f.target} status={f.logged > f.target ? 'over' : 'ok'} /></td>
               </tr>
             ))}
@@ -23,13 +24,13 @@ function Detail({ id }: { id: number }) {
         </table>
       </section>
       <section className="card scroll">
-        <h2>Por mes</h2>
+        <h2>{t.history.byMonth}</h2>
         <table>
-          <thead><tr><th>Mes</th><th>Asignado</th><th>Imputado</th><th className="wide">Real vs. asignado</th></tr></thead>
+          <thead><tr><th>{t.history.month}</th><th>{t.common.assigned}</th><th>{t.common.logged}</th><th className="wide">{t.common.realVsAssigned}</th></tr></thead>
           <tbody>
             {data.months.map((m) => (
               <tr key={m.month}>
-                <td>{parse(`${m.month}-01`).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}</td>
+                <td>{parse(`${m.month}-01`).toLocaleDateString(t.locale, { month: 'long', year: 'numeric' })}</td>
                 <td>{hm(m.target)}</td><td>{hm(m.logged)}</td>
                 <td><Bar logged={m.logged} target={m.target} status={m.logged > m.target ? 'over' : 'ok'} /></td>
               </tr>
@@ -52,16 +53,16 @@ export default function HistoryPage() {
     await reload()
   }
   return (
-    <Page title="Histórico" subtitle="Proyectos finalizados">
+    <Page title={t.history.title} subtitle={t.history.subtitle}>
       <Alert>{error}</Alert>
-      {data && finished.length === 0 && <p className="muted">No hay proyectos finalizados.</p>}
+      {data && finished.length === 0 && <p className="muted">{t.history.none}</p>}
       <div className="cards">
         {finished.map((p) => (
           <article className="card stack" key={p.id}>
             <h2><Dot color={p.color} />{p.name}</h2>
             <div className="row">
-              <button className={selected === p.id ? 'primary' : ''} onClick={() => setSelected(p.id!)}>Ver histórico</button>
-              <button onClick={() => reactivate(p)}>Reactivar</button>
+              <button className={selected === p.id ? 'primary' : ''} onClick={() => setSelected(p.id!)}>{t.history.view}</button>
+              <button onClick={() => reactivate(p)}>{t.history.reactivate}</button>
             </div>
           </article>
         ))}

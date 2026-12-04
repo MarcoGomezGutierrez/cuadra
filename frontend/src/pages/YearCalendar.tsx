@@ -1,14 +1,13 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { api, type CalendarData } from '../api'
 import { iso, longDate, parse, shiftDays } from '../format'
+import { t } from '../i18n'
 import { Alert } from '../ui'
 
 type DayOff = CalendarData['days_off'][number]
 type Props = { days: DayOff[]; onChange: (data: CalendarData) => void }
 
-const KIND = { vacation: 'Vacaciones', holiday: 'Festivo', absence: 'Ausencia' } as const
-const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
-const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
+const KINDS = ['vacation', 'holiday', 'absence'] as const
 
 const isWeekend = (day: string) => [0, 6].includes(parse(day).getDay())
 
@@ -17,8 +16,6 @@ function workingDays(from: string, to: string) {
   for (let day = from; day <= to; day = shiftDays(day, 1)) if (!isWeekend(day)) count++
   return count
 }
-
-const plural = (n: number, one: string, many: string) => `${n.toLocaleString('es-ES')} ${n === 1 ? one : many}`
 
 /** Año completo, mes a mes. Se marca un rango con dos pulsaciones: primer y último día. */
 export default function YearCalendar({ days, onChange }: Props) {
@@ -94,7 +91,7 @@ export default function YearCalendar({ days, onChange }: Props) {
     const off = byDay.get(day)
     const selected = start !== '' && day >= from && day <= to
     const classes = ['cal-day', isWeekend(day) && 'weekend', off && `off ${off.kind}`, off && off.fraction < 1 && 'half', selected && 'selected', day === today && 'today-mark']
-    const label = longDate(day) + (off ? ` · ${KIND[off.kind]}${off.fraction < 1 ? ' (medio día)' : ''}${off.name ? ` · ${off.name}` : ''}` : '')
+    const label = longDate(day) + (off ? ` · ${t.calendar.kinds[off.kind]}${off.fraction < 1 ? ` ${t.calendar.half}` : ''}${off.name ? ` · ${off.name}` : ''}` : '')
     return (
       <button type="button" key={day} className={classes.filter(Boolean).join(' ')} title={label} aria-label={label} aria-pressed={selected}
         onClick={() => pick(day)} onMouseEnter={() => start && !end && setHover(day)}>
@@ -106,27 +103,27 @@ export default function YearCalendar({ days, onChange }: Props) {
   return (
     <section className="card stack">
       <div className="between">
-        <h2>Calendario {year}</h2>
+        <h2>{t.calendar.title(year)}</h2>
         <div className="row">
-          <button type="button" onClick={() => setYear(year - 1)} aria-label="Año anterior">←</button>
-          <button type="button" onClick={() => setYear(new Date().getFullYear())}>Este año</button>
-          <button type="button" onClick={() => setYear(year + 1)} aria-label="Año siguiente">→</button>
+          <button type="button" onClick={() => setYear(year - 1)} aria-label={t.calendar.previousYear}>←</button>
+          <button type="button" onClick={() => setYear(new Date().getFullYear())}>{t.calendar.thisYear}</button>
+          <button type="button" onClick={() => setYear(year + 1)} aria-label={t.calendar.nextYear}>→</button>
         </div>
       </div>
-      <p className="muted">Pulsa el primer día y después el último para dar de alta vacaciones, festivos o ausencias. Para un solo día, púlsalo dos veces. Los fines de semana no se cuentan.</p>
+      <p className="muted">{t.calendar.help}</p>
       <div className="legend">
-        {Object.entries(KIND).map(([kind, label]) => <span key={kind}><i className={`swatch ${kind}`} />{label}: <strong>{plural(total(kind), 'día', 'días')}</strong></span>)}
-        <span><i className="swatch vacation half" />Medio día</span>
+        {KINDS.map((kind) => <span key={kind}><i className={`swatch ${kind}`} />{t.calendar.kinds[kind]}: <strong>{t.calendar.days(total(kind))}</strong></span>)}
+        <span><i className="swatch vacation half" />{t.calendar.halfDay}</span>
       </div>
       <div className="year">
-        {MONTHS.map((month, m) => {
+        {t.calendar.months.map((month, m) => {
           const offset = (new Date(year, m, 1).getDay() + 6) % 7
           const length = new Date(year, m + 1, 0).getDate()
           return (
             <div className="month" key={month}>
               <h3>{month}</h3>
               <div className="month-grid">
-                {WEEKDAYS.map((d) => <span className="weekday" key={d}>{d}</span>)}
+                {t.calendar.weekdays.map((d, i) => <span className="weekday" key={i}>{d}</span>)}
                 {Array.from({ length: offset }, (_, i) => <span key={`gap${i}`} />)}
                 {Array.from({ length }, (_, i) => cell(iso(new Date(year, m, i + 1)), i + 1))}
               </div>
@@ -137,28 +134,28 @@ export default function YearCalendar({ days, onChange }: Props) {
       {start && (
         <form className="selection stack" onSubmit={save}>
           <div className="between">
-            <strong>{start === last ? longDate(start) : `${longDate(start)} – ${longDate(last)}`} · {plural(working, 'día laborable', 'días laborables')}</strong>
-            <button type="button" onClick={clear}>Cancelar</button>
+            <strong>{start === last ? longDate(start) : `${longDate(start)} – ${longDate(last)}`} · {t.calendar.workingDays(working)}</strong>
+            <button type="button" onClick={clear}>{t.common.cancel}</button>
           </div>
-          {!end && <p className="small muted">Pulsa el último día (o el mismo otra vez si es solo uno).</p>}
+          {!end && <p className="small muted">{t.calendar.pickLast}</p>}
           {marked.length > 0 && (
             <div className="between">
               <span className="small">
-                Ya registrado: {marked.length === 1 ? `${KIND[marked[0].kind]}${marked[0].fraction < 1 ? ' (medio día)' : ''}${marked[0].name ? ` · ${marked[0].name}` : ''}` : plural(marked.length, 'día', 'días')}.
-                {end && working > 0 && ' Si guardas, se sustituye.'}
+                {t.calendar.registered} {marked.length === 1 ? `${t.calendar.kinds[marked[0].kind]}${marked[0].fraction < 1 ? ` ${t.calendar.half}` : ''}${marked[0].name ? ` · ${marked[0].name}` : ''}` : t.calendar.days(marked.length)}.
+                {end && working > 0 && ` ${t.calendar.replaces}`}
               </span>
-              <button type="button" className="danger" disabled={busy} onClick={remove}>Quitar {marked.length === 1 ? 'este día' : `estos ${marked.length} días`}</button>
+              <button type="button" className="danger" disabled={busy} onClick={remove}>{t.calendar.removeDays(marked.length)}</button>
             </div>
           )}
           {end && working > 0 && (
             <div className="row">
-              <label>Tipo<select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>{Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-              <label>Duración<select value={form.fraction} onChange={(e) => setForm({ ...form, fraction: Number(e.target.value) })}><option value={1}>Día completo</option><option value={0.5}>Medio día</option></select></label>
-              <label className="grow">Descripción (opcional)<input value={form.name} maxLength={120} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-              <button className="primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</button>
+              <label>{t.calendar.type}<select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>{KINDS.map((k) => <option key={k} value={k}>{t.calendar.kinds[k]}</option>)}</select></label>
+              <label>{t.calendar.duration}<select value={form.fraction} onChange={(e) => setForm({ ...form, fraction: Number(e.target.value) })}><option value={1}>{t.calendar.fullDay}</option><option value={0.5}>{t.calendar.halfDay}</option></select></label>
+              <label className="grow">{t.calendar.description}<input value={form.name} maxLength={120} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+              <button className="primary" disabled={busy}>{busy ? t.calendar.saving : t.common.save}</button>
             </div>
           )}
-          {end && working === 0 && <p className="small muted">Solo has marcado fin de semana: no hay nada que dar de alta.</p>}
+          {end && working === 0 && <p className="small muted">{t.calendar.weekendOnly}</p>}
           <Alert>{error}</Alert>
         </form>
       )}

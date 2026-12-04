@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, type Report } from '../api'
 import { hm, iso, longDate, parse, shiftDays, shortDate } from '../format'
+import { t } from '../i18n'
 import { Alert, Badge, Bar, Dot, Kpi, Page, useLoad } from '../ui'
 
 type Mode = 'week' | 'month' | 'quarter'
@@ -23,60 +24,60 @@ export default function Reports() {
   const [start, end] = range(mode, offset)
   const { data, error } = useLoad(() => api<Report>(`/planning/report?start=${start}&end=${end}`), [start, end])
   const label = mode === 'month'
-    ? parse(start).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })
-    : mode === 'quarter' ? `T${Math.floor(parse(start).getMonth() / 3) + 1} ${parse(start).getFullYear()}` : `${shortDate(start)} – ${longDate(end)}`
+    ? parse(start).toLocaleDateString(t.locale, { month: 'long', year: 'numeric' })
+    : mode === 'quarter' ? `${t.reports.quarterShort}${Math.floor(parse(start).getMonth() / 3) + 1} ${parse(start).getFullYear()}` : `${shortDate(start)} – ${longDate(end)}`
   const top = Math.max(1, ...(data?.weeks.map((w) => Math.max(w.logged, w.capacity)) ?? []))
   return (
-    <Page title="Informes" subtitle={label} actions={<>
+    <Page title={t.reports.title} subtitle={label} actions={<>
       {(['week', 'month', 'quarter'] as Mode[]).map((m) => (
         <button key={m} className={mode === m ? 'primary' : ''} onClick={() => { setMode(m); setOffset(0) }}>
-          {{ week: 'Semana', month: 'Mes', quarter: 'Trimestre' }[m]}
+          {t.reports[m]}
         </button>
       ))}
-      <button onClick={() => setOffset(offset - 1)} aria-label="Anterior">←</button>
-      <button onClick={() => setOffset(offset + 1)} aria-label="Siguiente">→</button>
+      <button onClick={() => setOffset(offset - 1)} aria-label={t.common.previous}>←</button>
+      <button onClick={() => setOffset(offset + 1)} aria-label={t.common.next}>→</button>
     </>}>
       <Alert>{error}</Alert>
       {data && <>
         <section className="kpis">
-          <Kpi label="Jornada del periodo" value={hm(data.capacity)} />
-          <Kpi label="Imputado" value={hm(data.logged)} hint={data.capacity ? `${Math.round((data.logged / data.capacity) * 100)}% de la jornada` : undefined} />
-          <Kpi label="Interno / sin asignación" value={hm(data.other.reduce((a, o) => a + o.minutes, 0))} />
+          <Kpi label={t.reports.capacity} value={hm(data.capacity)} />
+          <Kpi label={t.common.logged} value={hm(data.logged)} hint={data.capacity ? t.reports.ofWorkday(Math.round((data.logged / data.capacity) * 100)) : undefined} />
+          <Kpi label={t.common.internal} value={hm(data.other.reduce((a, o) => a + o.minutes, 0))} />
         </section>
         <section className="card scroll">
-          <h2>Por proyecto</h2>
+          <h2>{t.reports.byProject}</h2>
           <table>
-            <thead><tr><th>Proyecto</th><th>Asignado</th><th>Asignado hasta ayer</th><th>Imputado</th><th className="wide">Real vs. asignado</th><th>Margen</th><th>Estado</th></tr></thead>
+            <thead><tr><th>{t.common.project}</th><th>{t.common.assigned}</th><th>{t.reports.assignedToDate}</th><th>{t.common.logged}</th><th className="wide">{t.common.realVsAssigned}</th><th>{t.reports.margin}</th><th>{t.common.status}</th></tr></thead>
             <tbody>
               {data.projects.map((p) => (
                 <tr key={p.id}>
-                  <td><Dot color={p.color} />{p.name}{!p.active && <small className="muted"> (finalizado)</small>}</td>
+                  <td><Dot color={p.color} />{p.name}{!p.active && <small className="muted"> {t.common.finished}</small>}</td>
                   <td>{hm(p.target)}</td><td>{hm(p.target_to_date)}</td><td>{hm(p.logged)}</td>
                   <td><Bar logged={p.logged} target={p.target} status={p.status} /></td>
                   <td className={`tone-${p.logged > p.target ? 'over' : 'ok'}`}>{hm(p.target - p.logged)}</td>
                   <td><Badge status={p.status} /></td>
                 </tr>
               ))}
-              {data.projects.length === 0 && <tr><td colSpan={7} className="muted">Sin datos en este periodo.</td></tr>}
+              {data.projects.length === 0 && <tr><td colSpan={7} className="muted">{t.reports.noData}</td></tr>}
             </tbody>
           </table>
         </section>
         <div className="grid2">
           <section className="card">
-            <h2>Imputado por semana</h2>
+            <h2>{t.reports.byWeek}</h2>
             <div className="columns">
               {data.weeks.map((w) => (
-                <div key={w.start} title={`Imputado ${hm(w.logged)} · jornada ${hm(w.capacity)} · asignado ${hm(w.assigned)}`}>
+                <div key={w.start} title={t.reports.weekTooltip(hm(w.logged), hm(w.capacity), hm(w.assigned))}>
                   <div className="column"><i style={{ height: `${(w.capacity / top) * 100}%` }} /><b style={{ height: `${(w.logged / top) * 100}%` }} /></div>
                   <small>{shortDate(w.start)}</small>
                 </div>
               ))}
             </div>
-            <small className="muted">Barra de color: imputado. Fondo: jornada.</small>
+            <small className="muted">{t.reports.legend}</small>
           </section>
           <section className="card">
-            <h2>Interno / fuera de asignación</h2>
-            {data.other.length === 0 && <p className="muted">Nada en este periodo.</p>}
+            <h2>{t.common.outside}</h2>
+            {data.other.length === 0 && <p className="muted">{t.reports.nothing}</p>}
             {data.other.map((o) => <div className="between" key={o.key}><span>{o.name || o.key}</span><strong>{hm(o.minutes)}</strong></div>)}
           </section>
         </div>

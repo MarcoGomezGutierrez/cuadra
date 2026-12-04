@@ -12,7 +12,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import ics, jira, planning, security, settings_store
+from . import i18n, ics, jira, planning, security, settings_store
+from .i18n import tr
 from .config import env
 from .db import Base, engine, get_db
 from .models import DayOff, Phase, Project, Source, SpecialPeriod, User, Worklog
@@ -47,9 +48,9 @@ class PhaseIn(BaseModel):
     @model_validator(mode="after")
     def ordered(self):
         if self.end_date and self.end_date < self.start_date:
-            raise ValueError("La fecha de fin es anterior a la de inicio")
+            raise ValueError(tr("La fecha de fin es anterior a la de inicio", "The end date is before the start date"))
         if self.start_date.year < 2015 or (self.end_date and self.end_date.year > 2100):
-            raise ValueError("Fecha fuera de rango")
+            raise ValueError(tr("Fecha fuera de rango", "Date out of range"))
         return self
 
 
@@ -65,7 +66,7 @@ class ProjectIn(BaseModel):
         ordered = sorted(self.phases, key=lambda p: p.start_date)
         for previous, following in zip(ordered, ordered[1:]):
             if previous.end_date is None or previous.end_date >= following.start_date:
-                raise ValueError("Las fases de un proyecto no pueden solaparse: cierra la anterior antes de abrir otra")
+                raise ValueError(tr("Las fases de un proyecto no pueden solaparse: cierra la anterior antes de abrir otra", "A project's phases cannot overlap: close the previous one before opening another"))
         return self
 
 
@@ -75,7 +76,7 @@ class Workday(BaseModel):
     @model_validator(mode="after")
     def in_range(self):
         if any(not 0 <= m <= 960 for m in self.week_template):
-            raise ValueError("Cada día debe estar entre 0 y 16 horas")
+            raise ValueError(tr("Cada día debe estar entre 0 y 16 horas", "Each day must be between 0 and 16 hours"))
         return self
 
 
@@ -89,6 +90,7 @@ class Preferences(BaseModel):
     theme: Literal["light", "dark"]
     accent: str = Field(pattern=COLOR)
     sidebar: str = Field(pattern=COLOR)
+    language: Literal["", "es", "en"] = ""  # vacío = el del navegador
 
 
 class JiraIn(BaseModel):
@@ -106,7 +108,7 @@ class PeriodIn(BaseModel):
     @model_validator(mode="after")
     def ordered(self):
         if self.end_date < self.start_date or (self.end_date - self.start_date).days > 370:
-            raise ValueError("Rango de fechas no válido")
+            raise ValueError(tr("Rango de fechas no válido", "Invalid date range"))
         return self
 
 
@@ -120,7 +122,7 @@ class DaysOffIn(BaseModel):
     @model_validator(mode="after")
     def ordered(self):
         if self.end_date < self.start_date or (self.end_date - self.start_date).days > 370:
-            raise ValueError("Rango de fechas no válido")
+            raise ValueError(tr("Rango de fechas no válido", "Invalid date range"))
         return self
 
 
@@ -143,9 +145,10 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=env().allowed_hosts.spli
 
 @app.middleware("http")
 async def require_app_header(request: Request, call_next):
+    i18n.use(request.headers.get("x-lang"))
     # Un formulario de otra web no puede añadir esta cabecera: protege frente a CSRF.
     if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("x-cuadra") != "1":
-        return JSONResponse({"detail": "Petición no permitida"}, status_code=403)
+        return JSONResponse({"detail": tr("Petición no permitida", "Request not allowed")}, status_code=403)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -175,7 +178,7 @@ def auth_state(request: Request, db: Session = Depends(get_db)):
 @public.post("/auth/setup")
 def setup(body: PasswordIn, response: Response, db: Session = Depends(get_db)):
     if db.scalars(select(User)).first():
-        raise HTTPException(409, "La aplicación ya tiene contraseña")
+        raise HTTPException(409, tr("La aplicación ya tiene contraseña", "The app already has a password"))
     user = User(id=1, password_hash=security.hash_password(body.password))
     db.add(user)
     db.commit()
@@ -187,7 +190,7 @@ def setup(body: PasswordIn, response: Response, db: Session = Depends(get_db)):
 def login(body: PasswordIn, response: Response, db: Session = Depends(get_db)):
     user = db.scalars(select(User)).first()
     if not user or not security.check_password(body.password, user.password_hash):
-        raise HTTPException(401, "Contraseña incorrecta")
+        raise HTTPException(401, tr("Contraseña incorrecta", "Wrong password"))
     security.start_session(response, user)
     return {"ok": True}
 
@@ -202,7 +205,7 @@ def logout(response: Response):
 def change_password(body: PasswordChange, response: Response, db: Session = Depends(get_db),
                     user: User = Depends(security.current_user)):
     if not security.check_password(body.current, user.password_hash):
-        raise HTTPException(400, "La contraseña actual no es correcta")
+        raise HTTPException(400, tr("La contraseña actual no es correcta", "The current password is not correct"))
     user.password_hash = security.hash_password(body.new)
     user.session_version += 1
     db.commit()
@@ -223,7 +226,7 @@ def save_project(db: Session, project: Project, body: ProjectIn) -> dict:
     for kind, value in sources:
         clash = db.scalars(select(Source).where(Source.kind == kind, Source.value == value)).first()
         if clash and clash.project_id != project.id:
-            raise HTTPException(409, f"El origen {kind} '{value}' ya está en otro proyecto")
+            raise HTTPException(409, tr(f"El origen {kind} '{value}' ya está en otro proyecto", f"The {kind} source '{value}' already belongs to another project"))
     project.name, project.color, project.active = body.name.strip(), body.color, body.active
     project.sources.clear()
     project.phases.clear()
@@ -235,7 +238,7 @@ def save_project(db: Session, project: Project, body: ProjectIn) -> dict:
         db.commit()
     except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(409, "Ya existe un proyecto con ese nombre") from exc
+        raise HTTPException(409, tr("Ya existe un proyecto con ese nombre", "A project with that name already exists")) from exc
     db.refresh(project)
     return project_out(project)
 
@@ -243,7 +246,7 @@ def save_project(db: Session, project: Project, body: ProjectIn) -> dict:
 def find_project(db: Session, project_id: int) -> Project:
     project = db.get(Project, project_id)
     if not project:
-        raise HTTPException(404, "Proyecto no encontrado")
+        raise HTTPException(404, tr("Proyecto no encontrado", "Project not found"))
     return project
 
 
@@ -288,14 +291,14 @@ def week(day: date | None = None, db: Session = Depends(get_db)):
 @private.get("/planning/report")
 def report(start: date, end: date, db: Session = Depends(get_db)):
     if end < start or end - start > timedelta(days=400):
-        raise HTTPException(422, "Rango de fechas no válido")
+        raise HTTPException(422, tr("Rango de fechas no válido", "Invalid date range"))
     return planning.Snapshot(db).report(start, end, today())
 
 
 @private.post("/sync")
 def run_sync(db: Session = Depends(get_db)):
     if not sync_lock.acquire(blocking=False):
-        raise HTTPException(409, "Ya hay una sincronización en curso")
+        raise HTTPException(409, tr("Ya hay una sincronización en curso", "A sync is already running"))
     try:
         return {"message": jira.sync(db, jira.client(db), today())}
     finally:
@@ -347,7 +350,7 @@ def put_jira(body: JiraIn, db: Session = Depends(get_db)):
     same = base_url == current["base_url"] and body.email.strip() == current["email"]
     token = body.token.strip() or (security.decrypt(current["token"]) if current["token"] and same else "")
     if not token:
-        raise HTTPException(422, "Introduce el API token")
+        raise HTTPException(422, tr("Introduce el API token", "Enter the API token"))
     me = jira.Jira(base_url, body.email.strip(), token).myself()
     settings_store.write(db, "jira", {"base_url": base_url, "email": body.email.strip(),
                                       "token": security.encrypt(token), "account_id": me["accountId"],
@@ -373,7 +376,7 @@ def add_period(body: PeriodIn, db: Session = Depends(get_db)):
     overlap = db.scalars(select(SpecialPeriod).where(SpecialPeriod.start_date <= body.end_date,
                                                      SpecialPeriod.end_date >= body.start_date)).first()
     if overlap:
-        raise HTTPException(409, f"Se solapa con el periodo '{overlap.name}'")
+        raise HTTPException(409, tr(f"Se solapa con el periodo '{overlap.name}'", f"It overlaps with the period '{overlap.name}'"))
     db.add(SpecialPeriod(**body.model_dump()))
     db.commit()
     return get_calendar(db)
@@ -411,7 +414,7 @@ def import_calendar(body: CalendarImport, db: Session = Depends(get_db)):
     stored = settings_store.read(db, "calendar")["url"]
     url = body.url.strip() or (security.decrypt(stored) if stored and not body.content else "")
     if not url and not body.content:
-        raise HTTPException(422, "Indica un enlace ICS o sube un fichero .ics")
+        raise HTTPException(422, tr("Indica un enlace ICS o sube un fichero .ics", "Provide an ICS link or upload an .ics file"))
     found = ics.days_off(body.content or ics.download(url), body.keywords)
     # Sustituye lo importado antes; lo introducido a mano manda.
     db.execute(delete(DayOff).where(DayOff.origin == "calendar"))

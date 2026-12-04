@@ -4,7 +4,7 @@ A local, single-user app to plan your project hours from your Jira worklogs.
 
 You tell Cuadra which projects you work on and what percentage of your time is assigned to each one. It reads the hours you logged in Jira, compares them with your target, and recommends how many hours to log on each project this week to get back on track.
 
-> The user interface is in **Spanish**. This guide gives the Spanish labels next to their meaning.
+The interface is available in **English** and **Spanish**. Choose it on the first screen or in *Configuration → Preferences*.
 
 ## Features
 
@@ -12,7 +12,7 @@ You tell Cuadra which projects you work on and what percentage of your time is a
 - Daily and weekly plan, plus week, month and quarter reports.
 - Over/under indicators and a weekly rebalancing recommendation.
 - Configurable working week, special periods (for example, shorter summer days) and a yearly calendar for holidays, vacations and absences.
-- History of finished projects, light and dark themes.
+- History of finished projects, light and dark themes, English and Spanish.
 - Read-only access to Jira: Cuadra never writes to it.
 
 ## Tech stack
@@ -109,13 +109,13 @@ Never commit `.env`, and do not delete it while you want to keep your data.
 ### First run
 
 1. **Create your password** (at least 8 characters). There is a single local user.
-2. **Connect Jira** in *Configuración → Jira* (Settings):
+2. **Connect Jira** in *Configuration → Jira*:
    1. Create a token at [Atlassian API tokens](https://id.atlassian.com/manage-profile/security/api-tokens) with **Create API token** (without scopes; scoped tokens do not work). Tokens expire, one year at most.
    2. Enter your Jira URL (replace the default one), your Atlassian email and the token.
-   3. Click *Probar y guardar* (Test and save).
-3. **Set your working week** in *Configuración → Jornada* (Workday). The default is 8h 45m Monday to Thursday and 6h 30m on Friday. Add special periods there too.
-4. **Add days off** in *Configuración → Festivos y vacaciones*: click the first day, then the last one (twice on the same day for a single day), choose the type and save.
-5. **Add your projects** in *Proyectos*. Each one needs a name, at least one source and one or more phases.
+   3. Click *Test and save*.
+3. **Set your working week** in *Configuration → Working time*. The default is 8h 45m Monday to Thursday and 6h 30m on Friday. Add special periods there too.
+4. **Add days off** in *Configuration → Holidays and leave*: click the first day, then the last one (twice on the same day for a single day), choose the type and save.
+5. **Add your projects** in *Projects*. Each one needs a name, at least one source and one or more phases.
 
 ### Project sources
 
@@ -123,13 +123,13 @@ The source tells Cuadra which Jira worklogs belong to a project.
 
 | Where you log hours | Source type | Value |
 |---|---|---|
-| A single issue | *Incidencia concreta* | `ABC-1` |
-| An epic and its issues | *Épica* | `ABC-10` |
-| A custom filter | *Consulta JQL* | `project = ABC AND labels = x` (no `ORDER BY`) |
+| A single issue | *Single issue* | `ABC-1` |
+| An epic and its issues | *Epic* | `ABC-10` |
+| A custom filter | *JQL query* | `project = ABC AND labels = x` (no `ORDER BY`) |
 | The issues of a board | *Board* | Board URL or number |
-| A whole Jira project | *Proyecto Jira completo* | `ABC` |
+| A whole Jira project | *Whole Jira project* | `ABC` |
 
-If an issue matches several sources, the most specific one wins, in the order of the table. Subtasks inherit from their parent. Hours that match no active project are shown as *Interno* (internal).
+If an issue matches several sources, the most specific one wins, in the order of the table. Subtasks inherit from their parent. Hours that match no active project are shown as *Internal*.
 
 ### Phases
 
@@ -144,10 +144,14 @@ Instead of marking days by hand, you can import all-day events from an `.ics` fi
 - **Day capacity**: the working week (or the special period) minus holidays, vacations and absences.
 - **Assigned**: the sum of each day's capacity times the percentage in force that day.
 - **Balance**: assigned minus logged, from the first phase to the Monday of the current week.
-- **Recommended**: this week's assigned hours plus the balance, limited by the maximum adjustment per project. The total does not exceed the assigned hours unless you allow overtime in *Configuración → Planificación*.
+- **Recommended**: this week's assigned hours plus the balance, limited by the maximum adjustment per project. The total does not exceed the assigned hours unless you allow overtime in *Configuration → Planning*.
 - **Colours**: red if you logged more than assigned, green if not, amber if you are well below.
 
-Click *Recargar desde Jira* (Reload from Jira) after logging or fixing hours.
+Click *Reload from Jira* after logging or fixing hours.
+
+## Adding a language
+
+Copy `frontend/src/locales/en.tsx`, translate it and register it in `frontend/src/i18n.ts`; the build fails if a text is missing. Backend messages are in `tr("Spanish", "English")` calls and `backend/app/i18n.py`, which currently supports these two languages.
 
 ## Everyday commands
 
@@ -191,7 +195,7 @@ The stored Jira token can only be decrypted with the same `APP_SECRET_KEY`. With
 | The `api` container fails with a password authentication error | The volume was created with a different `.env`. Restore the old `.env`, or delete the data with `docker compose down -v` |
 | Port 8737 is in use | Change it in `docker-compose.yml` and in `$Url` in `scripts/common.ps1` |
 | Jira rejects the credentials | Check the email and create a new token without scopes |
-| Hours are missing or shown as *Interno* | Check the project sources and click *Recargar desde Jira* |
+| Hours are missing or shown as *Internal* | Check the project sources and click *Reload from Jira* |
 | Error 500 | Run `docker compose logs api --tail 150` and look for the traceback |
 | Forgotten password | `docker compose exec db psql -U cuadra -d cuadra -c "delete from users;"`, then reload the page and create a new one. Your data is kept |
 

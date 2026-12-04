@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import engine, settings_store
+from .i18n import tr
 from .models import DayOff, Project, SpecialPeriod, SyncLog, Worklog
 
 
@@ -97,7 +98,7 @@ class Snapshot:
             })
 
         shown = {p.id for p in active}
-        hidden = [{"key": f"cuadra-{p.id}", "name": f"{p.name} (finalizado)",
+        hidden = [{"key": f"cuadra-{p.id}", "name": f"{p.name} " + tr("(finalizado)", "(finished)"),
                    "minutes": round(engine.logged(self.data[p.id], start, end))}
                   for p in self.projects if p.id not in shown and engine.logged(self.data[p.id], start, end)]
         others = self.other_breakdown(start, end) + hidden

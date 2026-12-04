@@ -32,6 +32,9 @@ label input, label select { color: var(--text); font-size: .95rem; }
 .sidebar a { display: block; color: #fff; text-decoration: none; padding: .5rem .6rem; border-radius: 8px; opacity: .85; }
 .sidebar a:hover { background: #ffffff14; } .sidebar a.active { background: var(--accent); opacity: 1; }
 .sidebar button.ghost { background: transparent; color: #fff; border-color: #ffffff33; }
+.sidebar .language { color: #fff; gap: .35rem; margin-bottom: -.5rem; }
+.sidebar .language select { background: transparent; color: #fff; border-color: #ffffff33; }
+@supports not (appearance: base-select) { .sidebar .language option { background: #fff; color: #172033; } }
 .content { padding: 1.5rem 2rem 3rem; display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
 .page-head, .between { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; }
 .row { display: flex; gap: .5rem; align-items: flex-end; flex-wrap: wrap; } .grow { flex: 1; min-width: 12rem; }
@@ -74,6 +77,23 @@ tr.detail td { padding-top: 0; white-space: normal; font-size: .85rem; }
 .guide summary { cursor: pointer; font-weight: 600; }
 .guide ol, .guide ul { margin: .35rem 0; padding-left: 1.4rem; }
 .tabs { display: flex; gap: .4rem; flex-wrap: wrap; }
+.year-label { align-self: center; min-width: 3.5rem; text-align: center; }
+/* Listas desplegables con el estilo de la app (Edge y Chrome); otros navegadores usan la nativa. */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { align-items: center; justify-content: space-between; gap: .75rem; min-height: 0; line-height: inherit; }
+  select::picker-icon { content: "▾"; opacity: .7; transition: rotate .15s; }
+  select:open::picker-icon { rotate: 180deg; }
+  ::picker(select) {
+    background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 10px;
+    padding: .3rem; margin-block: .3rem; min-width: anchor-size(width); box-shadow: 0 8px 28px #0004;
+  }
+  select option { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .45rem .6rem; border-radius: 6px; min-height: 0; cursor: pointer; background: transparent; color: var(--text); font-size: .95rem; }
+  select option:hover, select option:focus-visible { background: color-mix(in srgb, var(--accent) 14%, transparent); outline: none; }
+  select option:checked { background: var(--accent); color: #fff; }
+  select option::checkmark { order: 1; content: "✓"; }
+  .sidebar .language select { width: 100%; }
+}
 .year { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 1rem; }
 .month { border: 1px solid var(--line); border-radius: 10px; padding: .6rem; }
 .month h3 { margin: 0 0 .4rem; text-align: center; }

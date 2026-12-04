@@ -6,6 +6,8 @@ from urllib.parse import urlparse
 import httpx
 from fastapi import HTTPException
 
+from .i18n import tr
+
 ALLOWED_HOSTS = ("outlook.office365.com", "outlook.office.com", "outlook.live.com", "calendar.google.com")
 MAX_BYTES = 5_000_000
 
@@ -14,7 +16,7 @@ def check_url(url: str) -> str:
     url = re.sub(r"^webcal://", "https://", url.strip())
     parsed = urlparse(url)
     if parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS:
-        raise HTTPException(422, "Solo se admiten enlaces https publicados desde Outlook o Google Calendar.")
+        raise HTTPException(422, tr("Solo se admiten enlaces https publicados desde Outlook o Google Calendar.", "Only https links published from Outlook or Google Calendar are accepted."))
     return url
 
 
@@ -23,9 +25,9 @@ def download(url: str) -> str:
         response = httpx.get(check_url(url), timeout=30)
         response.raise_for_status()
     except httpx.HTTPError as exc:
-        raise HTTPException(502, "No se ha podido descargar el calendario.") from exc
+        raise HTTPException(502, tr("No se ha podido descargar el calendario.", "The calendar could not be downloaded.")) from exc
     if len(response.content) > MAX_BYTES:
-        raise HTTPException(413, "El calendario es demasiado grande.")
+        raise HTTPException(413, tr("El calendario es demasiado grande.", "The calendar is too large."))
     return response.text
 
 
@@ -36,7 +38,7 @@ def _day(value: str) -> date:
 def days_off(text: str, keywords: list[str]) -> dict[date, tuple[str, str]]:
     """Devuelve {día: (tipo, título)} de los eventos de día completo cuyo título contiene una palabra clave."""
     if "BEGIN:VCALENDAR" not in text:
-        raise HTTPException(422, "El contenido no es un calendario ICS.")
+        raise HTTPException(422, tr("El contenido no es un calendario ICS.", "The content is not an ICS calendar."))
     lines = re.sub(r"\r?\n[ \t]", "", text).splitlines()
     result: dict[date, tuple[str, str]] = {}
     event: dict[str, tuple[str, str]] | None = None

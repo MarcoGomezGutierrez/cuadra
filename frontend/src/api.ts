@@ -1,3 +1,5 @@
+import { language } from './i18n'
+
 export class ApiError extends Error {
   status: number
   constructor(status: number, message: string) {
@@ -9,7 +11,7 @@ export class ApiError extends Error {
 export async function api<T = unknown>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const response = await fetch(`/api${path}`, {
     method,
-    headers: { 'x-cuadra': '1', ...(body ? { 'content-type': 'application/json' } : {}) },
+    headers: { 'x-cuadra': '1', 'x-lang': language, ...(body ? { 'content-type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   })
   const data = await response.json().catch(() => ({}))
@@ -54,7 +56,7 @@ export type History = {
 export type Settings = {
   workday: { week_template: number[] }
   planning: { under_pct: number; max_shift_pct: number; max_extra_minutes: number }
-  preferences: { theme: 'light' | 'dark'; accent: string; sidebar: string }
+  preferences: { theme: 'light' | 'dark'; accent: string; sidebar: string; language: '' | 'es' | 'en' }
   jira: { base_url: string; email: string; has_token: boolean; account_name: string }
   calendar: { has_url: boolean; keywords: string[] }
 }

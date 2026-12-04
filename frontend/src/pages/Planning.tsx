@@ -1,20 +1,19 @@
 import { Fragment, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { api, type Settings, type Week, type WeekProject } from '../api'
 import { hm, iso, longDate, parse, shiftDays, shortDate } from '../format'
+import { t } from '../i18n'
 import { Alert, Badge, Bar, Dot, issueUrl, Kpi, Page, useLoad } from '../ui'
 
 function advice(p: WeekProject): string {
   const behind = p.debt > 0
   const gap = hm(Math.abs(p.debt))
-  const state = behind ? `Faltan ${gap} acumuladas.` : `Sobran ${gap} acumuladas.`
-  const verb = behind ? 'de más' : 'de menos'
+  const state = behind ? t.advice.behind(gap) : t.advice.ahead(gap)
   switch (p.outlook) {
-    case 'balanced': return 'Al día.'
-    case 'this_week': return `${state} Se iguala esta semana con las horas recomendadas.`
-    case 'before_end': return `${state} Para llegar igualado al final: unas ${hm(Math.abs(p.needed_per_week ?? 0))} ${verb} por semana (quedan ${p.weeks_left} semanas).`
-    case 'open': return `${state} Sin fecha de fin: se compensa semana a semana${p.weeks_to_balance ? ` (unas ${p.weeks_to_balance} semanas al ritmo máximo)` : ''}.`
-    default: return `${state} No se llega a igualar: con el ajuste máximo quedarían ${hm(Math.abs(p.residual ?? p.debt))} ${behind ? 'sin cubrir' : 'de exceso'}.`
+    case 'balanced': return t.advice.balanced
+    case 'this_week': return `${state} ${t.advice.thisWeek}`
+    case 'before_end': return `${state} ${t.advice.beforeEnd(hm(Math.abs(p.needed_per_week ?? 0)), behind, p.weeks_left ?? 0)}`
+    case 'open': return `${state} ${t.advice.open(p.weeks_to_balance)}`
+    default: return `${state} ${t.advice.unrecoverable(hm(Math.abs(p.residual ?? p.debt)), behind)}`
   }
 }
 
@@ -45,44 +44,44 @@ export default function Planning() {
   const todayRows = data?.projects.filter((p) => p.today > 0 || p.logged_today > 0) ?? []
   return (
     <Page
-      title="Planificación"
-      subtitle={data ? `Semana del ${shortDate(data.start)} al ${longDate(data.end)}` : undefined}
+      title={t.planning.title}
+      subtitle={data ? t.planning.week(shortDate(data.start), longDate(data.end)) : undefined}
       actions={<>
-        <button onClick={() => setDay(shiftDays(day, -7))} aria-label="Semana anterior">←</button>
-        <button onClick={() => setDay(iso(new Date()))}>Hoy</button>
-        <button onClick={() => setDay(shiftDays(day, 7))} aria-label="Semana siguiente">→</button>
-        <button className="primary" onClick={sync} disabled={syncing}>{syncing ? 'Leyendo Jira…' : '⟳ Recargar desde Jira'}</button>
+        <button onClick={() => setDay(shiftDays(day, -7))} aria-label={t.planning.previousWeek}>←</button>
+        <button onClick={() => setDay(iso(new Date()))}>{t.planning.today}</button>
+        <button onClick={() => setDay(shiftDays(day, 7))} aria-label={t.planning.nextWeek}>→</button>
+        <button className="primary" onClick={sync} disabled={syncing}>{syncing ? t.planning.reading : t.planning.reload}</button>
       </>}
     >
       <Alert>{error}</Alert>
       <Alert kind={message?.kind}>{message?.text}</Alert>
       {settings.data && !settings.data.jira.has_token && (
-        <Alert kind="info">Para empezar, <Link to="/configuracion">conecta Jira</Link> y <Link to="/proyectos">crea tus proyectos</Link>. El <Link to="/tutorial">tutorial</Link> lo explica paso a paso.</Alert>
+        <Alert kind="info">{t.planning.start}</Alert>
       )}
       {data && k && <>
         <p className="muted small">
-          {data.last_sync ? `Última lectura de Jira: ${new Date(data.last_sync.at).toLocaleString('es-ES')}` : 'Todavía no se han leído horas de Jira.'}
+          {data.last_sync ? t.planning.lastSync(new Date(data.last_sync.at).toLocaleString(t.locale)) : t.planning.neverSynced}
           {data.last_sync && !data.last_sync.ok && <span className="tone-over"> · {data.last_sync.message}</span>}
         </p>
         <section className="kpis">
-          <Kpi label="Horas imputadas" value={hm(k.logged)} hint={`de ${hm(k.capacity)} de jornada`} />
-          <Kpi label="Recomendadas a proyectos" value={hm(k.recommended)} hint="para esta semana" />
-          <Kpi label="Por imputar" value={hm(k.remaining)} hint="hasta completar la semana" />
-          <Kpi label="Atrasado sin imputar" value={hm(k.missing_elapsed)} hint="días ya pasados" tone={k.missing_elapsed > 0 ? 'under' : 'ok'} />
-          <Kpi label="Interno / sin asignación" value={hm(k.other)} hint="fuera de tus proyectos activos" />
-          <Kpi label="Balance acumulado" value={hm(Math.abs(k.balance))} hint={k.balance > 0 ? 'te faltan en proyectos' : 'imputadas de más'} tone={k.balance < 0 ? 'over' : 'ok'} />
+          <Kpi label={t.planning.loggedHours} value={hm(k.logged)} hint={t.planning.ofWorkday(hm(k.capacity))} />
+          <Kpi label={t.planning.recommendedProjects} value={hm(k.recommended)} hint={t.planning.thisWeek} />
+          <Kpi label={t.planning.toLog} value={hm(k.remaining)} hint={t.planning.untilWeekEnd} />
+          <Kpi label={t.planning.late} value={hm(k.missing_elapsed)} hint={t.planning.pastDays} tone={k.missing_elapsed > 0 ? 'under' : 'ok'} />
+          <Kpi label={t.common.internal} value={hm(k.other)} hint={t.planning.outsideProjects} />
+          <Kpi label={t.planning.balance} value={hm(Math.abs(k.balance))} hint={k.balance > 0 ? t.planning.missing : t.planning.extra} tone={k.balance < 0 ? 'over' : 'ok'} />
         </section>
 
         {data.is_current && (
           <section className="card">
-            <h2>Hoy · jornada {hm(k.today_capacity)} · imputado {hm(k.today_logged)}</h2>
-            {todayRows.length === 0 && <p className="muted">No hay horas recomendadas para hoy.</p>}
+            <h2>{t.planning.todayTitle(hm(k.today_capacity), hm(k.today_logged))}</h2>
+            {todayRows.length === 0 && <p className="muted">{t.planning.noToday}</p>}
             <div className="today">
               {todayRows.map((p) => (
                 <div key={p.id}>
                   <Dot color={p.color} /><strong>{p.name}</strong>
                   <span className="big">{hm(p.today)}</span>
-                  <small className="muted">hoy llevas {hm(p.logged_today)} · quedan {hm(Math.max(0, p.today - p.logged_today))}</small>
+                  <small className="muted">{t.planning.todayDetail(hm(p.logged_today), hm(Math.max(0, p.today - p.logged_today)))}</small>
                 </div>
               ))}
             </div>
@@ -90,10 +89,10 @@ export default function Planning() {
         )}
 
         <section className="card">
-          <h2>Semana por proyecto</h2>
+          <h2>{t.planning.byProject}</h2>
           <div className="scroll">
             <table>
-              <thead><tr><th>Proyecto</th><th>Asignación</th><th>Imputado</th><th className="wide">Real vs. asignado</th><th>Recomendado</th><th>Pendiente</th><th>Estado</th></tr></thead>
+              <thead><tr><th>{t.common.project}</th><th>{t.planning.allocation}</th><th>{t.common.logged}</th><th className="wide">{t.common.realVsAssigned}</th><th>{t.planning.recommended}</th><th>{t.planning.pending}</th><th>{t.common.status}</th></tr></thead>
               <tbody>
                 {data.projects.map((p) => (
                   <Fragment key={p.id}>
@@ -111,13 +110,13 @@ export default function Planning() {
                         <span className="muted">{advice(p)}</span>
                         {open === p.id && <ul>
                           {p.issues.map((i) => <li key={i.key}><a href={issueUrl(base, i.key)} target="_blank" rel="noreferrer">{i.key}</a> {i.summary} · <strong>{hm(i.minutes)}</strong></li>)}
-                          {p.issues.length === 0 && <li>Sin horas esta semana.</li>}
+                          {p.issues.length === 0 && <li>{t.planning.noHours}</li>}
                         </ul>}
                       </td>
                     </tr>
                   </Fragment>
                 ))}
-                {data.projects.length === 0 && <tr><td colSpan={7} className="muted">No hay proyectos con asignación esta semana.</td></tr>}
+                {data.projects.length === 0 && <tr><td colSpan={7} className="muted">{t.planning.noProjects}</td></tr>}
               </tbody>
             </table>
           </div>
@@ -125,18 +124,18 @@ export default function Planning() {
 
         <div className="grid2">
           <section className="card">
-            <h2>Días</h2>
+            <h2>{t.planning.days}</h2>
             {data.days.map((d) => (
               <div className="dayrow" key={d.date}>
-                <span>{parse(d.date).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })}</span>
+                <span>{parse(d.date).toLocaleDateString(t.locale, { weekday: 'short', day: 'numeric' })}</span>
                 <Bar logged={d.logged} target={d.capacity} status={d.logged > d.capacity ? 'over' : 'ok'} />
                 <span>{hm(d.logged)} / {hm(d.capacity)}</span>
               </div>
             ))}
           </section>
           <section className="card">
-            <h2>Interno / fuera de asignación</h2>
-            {data.other.length === 0 && <p className="muted">Nada esta semana.</p>}
+            <h2>{t.common.outside}</h2>
+            {data.other.length === 0 && <p className="muted">{t.planning.nothing}</p>}
             {data.other.map((o) => <div className="between" key={o.key}><span>{o.name || o.key}</span><strong>{hm(o.minutes)}</strong></div>)}
           </section>
         </div>

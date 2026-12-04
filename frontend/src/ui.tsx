@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import type { Status } from './api'
 import { hm } from './format'
+import { language, t } from './i18n'
 
 export function useLoad<T>(loader: () => Promise<T>, deps: unknown[]) {
   const [data, setData] = useState<T | null>(null)
@@ -13,7 +14,7 @@ export function useLoad<T>(loader: () => Promise<T>, deps: unknown[]) {
     } catch (e) {
       setError((e as Error).message)
     }
-  }, deps)
+  }, [...deps, language]) // al cambiar de idioma se vuelven a pedir los textos del servidor
   useEffect(() => {
     void reload()
   }, [reload])
@@ -44,14 +45,13 @@ export const Kpi = ({ label, value, hint, tone }: { label: string; value: string
   </div>
 )
 
-const LABELS: Record<Status, string> = { ok: 'En margen', over: 'Excedido', under: 'Muy por debajo', none: 'Sin asignación' }
-export const Badge = ({ status }: { status: Status }) => <span className={`badge ${status}`}>{LABELS[status]}</span>
+export const Badge = ({ status }: { status: Status }) => <span className={`badge ${status}`}>{t.status[status]}</span>
 
 /** Barra de horas imputadas frente a objetivo; la marca vertical es el objetivo. */
 export function Bar({ logged, target, status }: { logged: number; target: number; status: Status }) {
   const scale = Math.max(logged, target, 1) * 1.1
   return (
-    <div className="bar" title={`${hm(logged)} de ${hm(target)}`}>
+    <div className="bar" title={t.bar(hm(logged), hm(target))}>
       <div className={`bar-fill ${status}`} style={{ width: `${(logged / scale) * 100}%` }} />
       {target > 0 && <div className="bar-mark" style={{ left: `${(target / scale) * 100}%` }} />}
     </div>

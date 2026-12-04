@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api, type Project } from '../api'
 import { Alert, Dot, Page, useLoad } from '../ui'
 import { iso } from '../format'
+import { t } from '../i18n'
 
 function percentIn(p: Project, first: string, last: string): number[] {
   return p.phases.filter((f) => f.start_date <= last && (!f.end_date || f.end_date >= first)).map((f) => f.percent)
@@ -13,7 +14,7 @@ export default function Allocations() {
   const months = Array.from({ length: 12 }, (_, m) => {
     const first = iso(new Date(year, m, 1, 12))
     const last = iso(new Date(year, m + 1, 0, 12))
-    return { first, last, label: new Date(year, m, 1).toLocaleDateString('es-ES', { month: 'short' }) }
+    return { first, last, label: new Date(year, m, 1).toLocaleDateString(t.locale, { month: 'short' }) }
   })
   // Total del mes: el mayor total simultáneo, mirando los días en que empieza alguna fase.
   const totals = months.map(({ first, last }) => {
@@ -21,13 +22,13 @@ export default function Allocations() {
     return Math.max(...cuts.map((d) => (data ?? []).reduce((sum, p) => sum + percentIn(p, d, d).reduce((a, b) => a + b, 0), 0)))
   })
   return (
-    <Page title="Asignaciones" subtitle="Porcentaje por proyecto a lo largo del año. Se editan desde cada proyecto." actions={<>
-      <button onClick={() => setYear(year - 1)}>←</button><strong>{year}</strong><button onClick={() => setYear(year + 1)}>→</button>
+    <Page title={t.allocations.title} subtitle={t.allocations.subtitle} actions={<>
+      <button onClick={() => setYear(year - 1)}>←</button><strong className="year-label">{year}</strong><button onClick={() => setYear(year + 1)}>→</button>
     </>}>
       <Alert>{error}</Alert>
       <section className="card scroll">
         <table className="matrix">
-          <thead><tr><th>Proyecto</th>{months.map((m) => <th key={m.first}>{m.label}</th>)}</tr></thead>
+          <thead><tr><th>{t.common.project}</th>{months.map((m) => <th key={m.first}>{m.label}</th>)}</tr></thead>
           <tbody>
             {data?.filter((p) => months.some((m) => percentIn(p, m.first, m.last).length)).map((p) => (
               <tr key={p.id}>
@@ -38,12 +39,12 @@ export default function Allocations() {
                 })}
               </tr>
             ))}
-            <tr><td><strong>Total</strong></td>{totals.map((t, i) => <td key={i}><strong className={t > 100 ? 'tone-over' : ''}>{t}%</strong></td>)}</tr>
+            <tr><td><strong>{t.common.total}</strong></td>{totals.map((t, i) => <td key={i}><strong className={t > 100 ? 'tone-over' : ''}>{t}%</strong></td>)}</tr>
           </tbody>
         </table>
       </section>
-      {totals.some((t) => t > 100) && <Alert>Hay meses con más del 100% asignado. Revisa las fechas de las fases.</Alert>}
-      <p className="muted small">Lo que no llega al 100% se considera tiempo interno.</p>
+      {totals.some((t) => t > 100) && <Alert>{t.allocations.over}</Alert>}
+      <p className="muted small">{t.allocations.rest}</p>
     </Page>
   )
 }

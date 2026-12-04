@@ -2,15 +2,8 @@ import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, type Phase, type Project, type SourceKind } from '../api'
 import { iso, longDate } from '../format'
+import { t } from '../i18n'
 import { Alert, Dot, Page, useLoad } from '../ui'
-
-const KINDS: Record<SourceKind, [string, string]> = {
-  board: ['Board', 'URL del board o su número (ej. 6042)'],
-  project: ['Proyecto Jira completo', 'Clave (ej. L4FADS) o URL'],
-  issue: ['Incidencia concreta', 'Clave (ej. AHS2-1) o URL'],
-  epic: ['Épica', 'Clave de la épica o URL'],
-  jql: ['Consulta JQL', 'Ej. project = L4FADS AND labels = legado'],
-}
 
 const empty = (): Project => ({
   name: '', color: '#0b5fff', active: true,
@@ -34,7 +27,7 @@ function Editor({ initial, onClose, onSaved }: { initial: Project; onClose: () =
       const body = { ...p, sources: p.sources.filter((s) => s.value.trim()) }
       await api(p.id ? `/projects/${p.id}` : '/projects', p.id ? 'PUT' : 'POST', body)
       // Reclasifica las horas con los orígenes nuevos.
-      const sync = await api<{ message: string }>('/sync', 'POST').catch((err: Error) => ({ message: `Guardado, pero no se pudo leer Jira: ${err.message}` }))
+      const sync = await api<{ message: string }>('/sync', 'POST').catch((err: Error) => ({ message: t.projects.savedNoJira(err.message) }))
       onSaved(sync.message)
     } catch (err) {
       setError((err as Error).message)
@@ -55,38 +48,38 @@ function Editor({ initial, onClose, onSaved }: { initial: Project; onClose: () =
   return (
     <div className="overlay">
       <form className="drawer stack" onSubmit={save}>
-        <div className="between"><h2>{p.id ? 'Editar proyecto' : 'Nuevo proyecto'}</h2><button type="button" onClick={onClose}>Cerrar</button></div>
+        <div className="between"><h2>{p.id ? t.projects.editTitle : t.projects.newTitle}</h2><button type="button" onClick={onClose}>{t.common.close}</button></div>
         <div className="row">
-          <label className="grow">Nombre<input value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} required /></label>
-          <label>Color<input type="color" value={p.color} onChange={(e) => setP({ ...p, color: e.target.value })} /></label>
+          <label className="grow">{t.projects.name}<input value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} required /></label>
+          <label>{t.projects.color}<input type="color" value={p.color} onChange={(e) => setP({ ...p, color: e.target.value })} /></label>
         </div>
 
-        <h3>De dónde se leen las horas</h3>
-        <p className="muted small">Indica dónde imputas de verdad. Puedes combinar varios. <Link to="/tutorial">Cómo vincular</Link></p>
+        <h3>{t.projects.sourcesTitle}</h3>
+        <p className="muted small">{t.projects.sourcesHelp} <Link to="/tutorial">{t.projects.howToLink}</Link></p>
         {p.sources.map((s, i) => (
           <div className="row" key={i}>
-            <select value={s.kind} onChange={(e) => setSource(i, { kind: e.target.value as SourceKind })} aria-label="Tipo de origen">
-              {Object.entries(KINDS).map(([key, [label]]) => <option key={key} value={key}>{label}</option>)}
+            <select value={s.kind} onChange={(e) => setSource(i, { kind: e.target.value as SourceKind })} aria-label={t.projects.sourceType}>
+              {Object.entries(t.kinds).map(([key, [label]]) => <option key={key} value={key}>{label}</option>)}
             </select>
-            <input className="grow" value={s.value} placeholder={KINDS[s.kind][1]} onChange={(e) => setSource(i, { value: e.target.value })} aria-label="Valor del origen" />
-            <button type="button" onClick={() => setP({ ...p, sources: p.sources.filter((_, j) => j !== i) })} aria-label="Quitar origen">✕</button>
+            <input className="grow" value={s.value} placeholder={t.kinds[s.kind][1]} onChange={(e) => setSource(i, { value: e.target.value })} aria-label={t.projects.sourceValue} />
+            <button type="button" onClick={() => setP({ ...p, sources: p.sources.filter((_, j) => j !== i) })} aria-label={t.projects.removeSource}>✕</button>
           </div>
         ))}
-        <button type="button" onClick={() => setP({ ...p, sources: [...p.sources, { kind: 'issue', value: '' }] })}>+ Añadir origen</button>
+        <button type="button" onClick={() => setP({ ...p, sources: [...p.sources, { kind: 'issue', value: '' }] })}>{t.projects.addSource}</button>
 
-        <h3>Fases de asignación</h3>
-        <p className="muted small">Cada fase tiene su porcentaje. Cambiarlo con una fase nueva no altera lo anterior. El fin es opcional.</p>
+        <h3>{t.projects.phasesTitle}</h3>
+        <p className="muted small">{t.projects.phasesHelp}</p>
         {p.phases.map((f, i) => (
           <div className="row" key={i}>
-            <label>Desde<input type="date" value={f.start_date} onChange={(e) => setPhase(i, { start_date: e.target.value })} required /></label>
-            <label>Hasta<input type="date" value={f.end_date ?? ''} onChange={(e) => setPhase(i, { end_date: e.target.value || null })} /></label>
+            <label>{t.common.from}<input type="date" value={f.start_date} onChange={(e) => setPhase(i, { start_date: e.target.value })} required /></label>
+            <label>{t.common.to}<input type="date" value={f.end_date ?? ''} onChange={(e) => setPhase(i, { end_date: e.target.value || null })} /></label>
             <label>%<input type="number" min={1} max={100} step={0.5} value={f.percent} onChange={(e) => setPhase(i, { percent: Number(e.target.value) })} required /></label>
-            <button type="button" onClick={() => setP({ ...p, phases: p.phases.filter((_, j) => j !== i) })} aria-label="Quitar fase">✕</button>
+            <button type="button" onClick={() => setP({ ...p, phases: p.phases.filter((_, j) => j !== i) })} aria-label={t.projects.removePhase}>✕</button>
           </div>
         ))}
-        <button type="button" onClick={changeAllocation}>+ Cambiar asignación desde hoy</button>
+        <button type="button" onClick={changeAllocation}>{t.projects.changeFromToday}</button>
         <Alert>{error}</Alert>
-        <button className="primary" disabled={busy}>{busy ? 'Guardando y leyendo Jira…' : 'Guardar'}</button>
+        <button className="primary" disabled={busy}>{busy ? t.projects.saving : t.common.save}</button>
       </form>
     </div>
   )
@@ -99,20 +92,20 @@ export default function Projects() {
   const active = data?.filter((p) => p.active) ?? []
 
   async function finish(p: Project) {
-    if (!window.confirm(`¿Dar por finalizado "${p.name}"? Pasará al histórico.`)) return
+    if (!window.confirm(t.projects.confirmFinish(p.name))) return
     const today = iso(new Date())
     const phases = p.phases.filter((f) => f.start_date <= today).map((f) => ({ ...f, end_date: f.end_date && f.end_date < today ? f.end_date : today }))
     await api(`/projects/${p.id}`, 'PUT', { ...p, active: false, phases }).catch((e: Error) => setNotice(e.message))
     await reload()
   }
   async function remove(p: Project) {
-    if (!window.confirm(`¿Borrar "${p.name}" definitivamente? Se pierden sus fases y su histórico.`)) return
+    if (!window.confirm(t.projects.confirmDelete(p.name))) return
     await api(`/projects/${p.id}`, 'DELETE')
     await reload()
   }
 
   return (
-    <Page title="Proyectos" subtitle="Proyectos activos y de dónde salen sus horas" actions={<button className="primary" onClick={() => setEditing(empty())}>+ Nuevo proyecto</button>}>
+    <Page title={t.projects.title} subtitle={t.projects.subtitle} actions={<button className="primary" onClick={() => setEditing(empty())}>{t.projects.new}</button>}>
       <Alert>{error}</Alert>
       <Alert kind="info">{notice}</Alert>
       <div className="cards">
@@ -122,17 +115,17 @@ export default function Projects() {
           return (
             <article className="card stack" key={p.id}>
               <h2><Dot color={p.color} />{p.name}</h2>
-              <p><span className="big">{now ? `${now.percent}%` : '—'}</span> <span className="muted">{now ? `desde ${longDate(now.start_date)}${now.end_date ? ` hasta ${longDate(now.end_date)}` : ''}` : 'sin fase activa hoy'}</span></p>
-              <p className="muted small">{p.sources.map((s) => `${KINDS[s.kind][0]}: ${s.value}`).join(' · ') || 'Sin origen de horas'}</p>
+              <p><span className="big">{now ? `${now.percent}%` : '—'}</span> <span className="muted">{now ? `${t.projects.since(longDate(now.start_date))}${now.end_date ? t.projects.until(longDate(now.end_date)) : ''}` : t.projects.noPhase}</span></p>
+              <p className="muted small">{p.sources.map((s) => `${t.kinds[s.kind][0]}: ${s.value}`).join(' · ') || t.projects.noSource}</p>
               <div className="row">
-                <button onClick={() => setEditing(p)}>Editar</button>
-                <button onClick={() => finish(p)}>Finalizar</button>
-                <button className="danger" onClick={() => remove(p)}>Borrar</button>
+                <button onClick={() => setEditing(p)}>{t.common.edit}</button>
+                <button onClick={() => finish(p)}>{t.projects.finish}</button>
+                <button className="danger" onClick={() => remove(p)}>{t.common.delete}</button>
               </div>
             </article>
           )
         })}
-        {data && active.length === 0 && <p className="muted">Aún no hay proyectos activos.</p>}
+        {data && active.length === 0 && <p className="muted">{t.projects.none}</p>}
       </div>
       {editing && <Editor initial={editing} onClose={() => setEditing(null)} onSaved={(m) => { setEditing(null); setNotice(m); void reload() }} />}
     </Page>

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from . import settings_store
 from .config import env
+from .i18n import tr
 from .models import Project, SyncLog, Worklog
 from .security import decrypt
 
@@ -39,13 +40,13 @@ def parse_source(kind: str, value: str) -> str:
     elif kind == "jql":
         if value and not re.search(r"\border\s+by\b", value, re.I):
             return value
-    raise HTTPException(422, f"Valor no válido para el origen de tipo '{kind}': {value[:80]}")
+    raise HTTPException(422, tr(f"Valor no válido para el origen de tipo '{kind}': {value[:80]}", f"Invalid value for a '{kind}' source: {value[:80]}"))
 
 
 class Jira:
     def __init__(self, base_url: str, email: str, token: str, transport: httpx.BaseTransport | None = None):
         if not BASE_URL.match(base_url):
-            raise HTTPException(422, "La URL de Jira debe ser https://<tu-sitio>.atlassian.net")
+            raise HTTPException(422, tr("La URL de Jira debe ser https://<tu-sitio>.atlassian.net", "The Jira URL must be https://<your-site>.atlassian.net"))
         self.http = httpx.Client(base_url=base_url, auth=(email, token), timeout=30, transport=transport,
                                  headers={"Accept": "application/json"})
 
@@ -53,15 +54,15 @@ class Jira:
         try:
             response = self.http.request(method, path, **kwargs)
         except httpx.HTTPError as exc:
-            raise HTTPException(502, "No se ha podido conectar con Jira.") from exc
+            raise HTTPException(502, tr("No se ha podido conectar con Jira.", "Could not connect to Jira.")) from exc
         if response.status_code == 401:
-            raise HTTPException(400, "Jira rechaza las credenciales. Revisa el email y el API token (caducan).")
+            raise HTTPException(400, tr("Jira rechaza las credenciales. Revisa el email y el API token (caducan).", "Jira rejects the credentials. Check the email and the API token (they expire)."))
         if response.status_code >= 400:
             try:
                 detail = "; ".join(response.json().get("errorMessages", []))
             except ValueError:
                 detail = ""
-            raise HTTPException(502, f"Jira respondió {response.status_code}. {detail}"[:400])
+            raise HTTPException(502, tr(f"Jira respondió {response.status_code}. {detail}", f"Jira answered {response.status_code}. {detail}")[:400])
         return response.json()
 
     def myself(self) -> dict:
@@ -97,7 +98,7 @@ class Jira:
 def client(db: Session) -> Jira:
     cfg = settings_store.read(db, "jira")
     if not (cfg["email"] and cfg["token"]):
-        raise HTTPException(400, "Configura primero la conexión con Jira.")
+        raise HTTPException(400, tr("Configura primero la conexión con Jira.", "Set up the Jira connection first."))
     return Jira(cfg["base_url"], cfg["email"], decrypt(cfg["token"]))
 
 
@@ -146,7 +147,7 @@ def classify(jira: Jira, projects: list[Project], issues: dict[str, dict]) -> tu
                 for group in chunks(candidates):
                     matched |= {i["key"] for i in jira.search(f"{clause} AND key in ({','.join(group)})", ["summary"])}
             except HTTPException as exc:
-                warnings.append(f"{project.name}: no se pudo leer el origen {kind} '{value[:40]}' ({exc.detail})")
+                warnings.append(tr(f"{project.name}: no se pudo leer el origen {kind} '{value[:40]}' ({exc.detail})", f"{project.name}: could not read the {kind} source '{value[:40]}' ({exc.detail})"))
                 continue
         for key, chain in chains.items():
             if key not in assigned and matched.intersection(chain):
@@ -208,9 +209,10 @@ def sync(db: Session, jira: Jira, today: date) -> str:
     # Solo se sustituye lo guardado cuando toda la lectura ha ido bien.
     db.execute(delete(Worklog))
     db.add_all(rows.values())
-    message = f"{len(rows)} registros de {len(with_hours)} incidencias desde {start:%d/%m/%Y}."
+    message = tr(f"{len(rows)} registros de {len(with_hours)} incidencias desde {start:%d/%m/%Y}.",
+                 f"{len(rows)} worklogs from {len(with_hours)} issues since {start:%d/%m/%Y}.")
     if warnings:
-        message += " Avisos: " + " | ".join(warnings)
+        message += tr(" Avisos: ", " Warnings: ") + " | ".join(warnings)
     db.add(SyncLog(at=datetime.now(zone).replace(tzinfo=None), ok=not warnings, message=message[:1000]))
     db.commit()
     return message

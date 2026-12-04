@@ -1,3 +1,5 @@
+import { t } from './i18n'
+
 export function hm(minutes: number): string {
   const total = Math.round(Math.abs(minutes))
   const h = Math.floor(total / 60)
@@ -14,8 +16,8 @@ export const shiftDays = (s: string, n: number) => {
   d.setDate(d.getDate() + n)
   return iso(d)
 }
-export const shortDate = (s: string) => parse(s).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
-export const longDate = (s: string) => parse(s).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })
+export const shortDate = (s: string) => parse(s).toLocaleDateString(t.locale, { day: 'numeric', month: 'short' })
+export const longDate = (s: string) => parse(s).toLocaleDateString(t.locale, { day: 'numeric', month: 'short', year: 'numeric' })
 
 /** "8:45", "8h 45m", "8,5" o "7" → minutos. Devuelve null si no se entiende. */
 export function toMinutes(text: string): number | null {

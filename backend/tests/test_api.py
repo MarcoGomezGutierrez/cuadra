@@ -146,3 +146,19 @@ def test_full_flow(client):
     assert client.get("/api/projects").status_code == 401
     assert client.post("/api/auth/login", json={"password": "mala-clave"}, headers=H).status_code == 401
     assert client.post("/api/auth/login", json={"password": "secreta123"}, headers=H).status_code == 200
+
+
+def test_language(client):
+    english = {**H, "x-lang": "en"}
+    assert client.post("/api/auth/setup", json={"password": "secreta123"}, headers=english).status_code == 200
+    # mensajes de la petición (middleware, endpoint síncrono y validador) en el idioma pedido
+    assert client.post("/api/auth/login", json={"password": "otra-clave"}, headers={"x-lang": "en"}).json()["detail"] == "Request not allowed"
+    assert client.post("/api/sync", headers=english).json()["detail"] == "Set up the Jira connection first."
+    assert client.post("/api/sync", headers=H).json()["detail"] == "Configura primero la conexión con Jira."
+    bad = {"start_date": "2026-11-05", "end_date": "2026-11-01", "kind": "vacation"}
+    assert "Invalid date range" in client.post("/api/calendar/days-off", json=bad, headers=english).text
+
+    prefs = client.get("/api/settings").json()["preferences"]
+    assert prefs["language"] == ""
+    saved = client.put("/api/settings/preferences", json={**prefs, "language": "en"}, headers=H)
+    assert saved.json()["preferences"]["language"] == "en"
