@@ -1,0 +1,10 @@
+.env
+node_modules/
+dist/
+__pycache__/
+.pytest_cache/
+copias/
+backups/
+errores.txt
+*.log
+*.sql
