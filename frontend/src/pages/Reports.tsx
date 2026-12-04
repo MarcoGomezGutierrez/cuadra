@@ -4,9 +4,13 @@ import { hm, iso, longDate, parse, shiftDays, shortDate } from '../format'
 import { t } from '../i18n'
 import { Alert, Badge, Bar, Dot, Kpi, Page, useLoad } from '../ui'
 
-type Mode = 'week' | 'month' | 'quarter'
+type Mode = 'week' | 'month' | 'quarter' | 'custom'
+type Preset = Exclude<Mode, 'custom'>
 
-function range(mode: Mode, offset: number): [string, string] {
+/** Máximo que admite el informe del servidor. */
+const MAX_DAYS = 400
+
+function range(mode: Preset, offset: number): [string, string] {
   const now = new Date()
   if (mode === 'week') {
     const monday = shiftDays(iso(now), -((now.getDay() + 6) % 7) + offset * 7)
@@ -21,9 +25,18 @@ function range(mode: Mode, offset: number): [string, string] {
 export default function Reports() {
   const [mode, setMode] = useState<Mode>('month')
   const [offset, setOffset] = useState(0)
-  const [start, end] = range(mode, offset)
-  const { data, error } = useLoad(() => api<Report>(`/planning/report?start=${start}&end=${end}`), [start, end])
-  const label = mode === 'month'
+  const [custom, setCustom] = useState<[string, string]>(() => range('month', 0))
+  const [start, end] = mode === 'custom' ? custom : range(mode, offset)
+  const days = (parse(end).getTime() - parse(start).getTime()) / 86_400_000
+  const invalid = !start || !end ? t.reports.pickDates
+    : days < 0 ? t.reports.endBeforeStart
+    : days > MAX_DAYS ? t.reports.tooLong(MAX_DAYS) : ''
+  const report = useLoad(
+    () => invalid ? Promise.resolve(null) : api<Report>(`/planning/report?start=${start}&end=${end}`), [start, end])
+  const data = invalid ? null : report.data
+  const label = invalid ? ''
+    : mode === 'custom' ? `${longDate(start)} – ${longDate(end)}`
+    : mode === 'month'
     ? parse(start).toLocaleDateString(t.locale, { month: 'long', year: 'numeric' })
     : mode === 'quarter' ? `${t.reports.quarterShort}${Math.floor(parse(start).getMonth() / 3) + 1} ${parse(start).getFullYear()}` : `${shortDate(start)} – ${longDate(end)}`
   const top = Math.max(1, ...(data?.weeks.map((w) => Math.max(w.logged, w.capacity)) ?? []))
@@ -34,10 +47,23 @@ export default function Reports() {
           {t.reports[m]}
         </button>
       ))}
-      <button onClick={() => setOffset(offset - 1)} aria-label={t.common.previous}>←</button>
-      <button onClick={() => setOffset(offset + 1)} aria-label={t.common.next}>→</button>
+      {/* El rango parte del periodo que se está viendo. */}
+      <button className={mode === 'custom' ? 'primary' : ''} onClick={() => { setCustom([start, end]); setMode('custom') }}>
+        {t.reports.custom}
+      </button>
+      {mode === 'custom' ? <>
+        <label className="inline">{t.reports.from}
+          <input type="date" value={start} max={end} onChange={(e) => setCustom([e.target.value, end])} />
+        </label>
+        <label className="inline">{t.reports.to}
+          <input type="date" value={end} min={start} onChange={(e) => setCustom([start, e.target.value])} />
+        </label>
+      </> : <>
+        <button onClick={() => setOffset(offset - 1)} aria-label={t.common.previous}>←</button>
+        <button onClick={() => setOffset(offset + 1)} aria-label={t.common.next}>→</button>
+      </>}
     </>}>
-      <Alert>{error}</Alert>
+      <Alert>{invalid || report.error}</Alert>
       {data && <>
         <section className="kpis">
           <Kpi label={t.reports.capacity} value={hm(data.capacity)} />

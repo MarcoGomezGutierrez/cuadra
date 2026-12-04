@@ -80,6 +80,9 @@ const en: Dictionary = {
   },
   reports: {
     title: 'Reports', week: 'Week', month: 'Month', quarter: 'Quarter', quarterShort: 'Q',
+    custom: 'Range', from: 'From', to: 'To', pickDates: 'Choose both dates.',
+    endBeforeStart: 'The end date cannot be before the start date.',
+    tooLong: (days) => `The range cannot be longer than ${days} days.`,
     capacity: 'Working time in period', ofWorkday: (pct) => `${pct}% of working time`,
     byProject: 'By project', assignedToDate: 'Assigned up to yesterday', margin: 'Margin', noData: 'No data for this period.',
     byWeek: 'Logged per week',
