@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react'
 import { api, type Settings, type Week, type WeekProject } from '../api'
 import { hm, iso, longDate, parse, shiftDays, shortDate } from '../format'
 import { t } from '../i18n'
-import { Alert, Badge, Bar, Dot, issueUrl, Kpi, OtherHours, Page, useLoad } from '../ui'
+import { Alert, Badge, Bar, Dot, IssueHours, Kpi, OtherHours, Page, useLoad } from '../ui'
 import KpiDetail, { type KpiKey } from '../KpiDetail'
 import WorkdayBalanceCard from '../WorkdayBalanceCard'
 
@@ -119,10 +119,7 @@ export default function Planning() {
                     <tr className="detail">
                       <td colSpan={7}>
                         <span className="muted">{advice(p)}</span>
-                        {open === p.id && <ul>
-                          {p.issues.map((i) => <li key={i.key}><a href={issueUrl(base, i.key)} target="_blank" rel="noreferrer">{i.key}</a> {i.summary} · <strong>{hm(i.minutes)}</strong></li>)}
-                          {p.issues.length === 0 && <li>{t.planning.noHours}</li>}
-                        </ul>}
+                        {open === p.id && <IssueHours issues={p.issues} base={base} empty={t.planning.noHours} />}
                       </td>
                     </tr>
                   </Fragment>

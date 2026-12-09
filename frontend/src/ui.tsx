@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
-import type { Other, Status } from './api'
+import type { Issue, Other, Status } from './api'
 import { hm } from './format'
 import { language, t } from './i18n'
 
@@ -92,6 +92,26 @@ export function OtherHours({ items, empty }: { items: Other[]; empty: string }) 
         )
       })}
       <li className="hours-total"><span>{t.common.total}</span><strong>{hm(total)}</strong></li>
+    </ul>
+  )
+}
+
+/** Tareas de Jira de un proyecto en la semana: código enlazado, resumen, horas y peso sobre el total. */
+export function IssueHours({ issues, base, empty }: { issues: Issue[]; base: string; empty: string }) {
+  if (issues.length === 0) return <p className="muted">{empty}</p>
+  const sorted = [...issues].sort((a, b) => b.minutes - a.minutes)
+  const total = sorted.reduce((a, i) => a + i.minutes, 0)
+  return (
+    <ul className="issue-list">
+      {sorted.map((i) => (
+        <li key={i.key}>
+          <a className="issue-key" href={issueUrl(base, i.key)} target="_blank" rel="noreferrer">{i.key}</a>
+          <span className="issue-summary" title={i.summary}>{i.summary}</span>
+          <strong className="hours-value">{hm(i.minutes)}</strong>
+          <div className="hours-track" aria-hidden="true"><div style={{ width: `${total ? (i.minutes / total) * 100 : 0}%` }} /></div>
+        </li>
+      ))}
+      <li className="issue-total"><span>{t.common.total}</span><strong>{hm(total)}</strong></li>
     </ul>
   )
 }

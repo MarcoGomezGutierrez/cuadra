@@ -71,6 +71,14 @@ th { text-align: left; font-size: .78rem; color: var(--muted); font-weight: 600;
 th, td { padding: .55rem .6rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
 th.wide { width: 28%; min-width: 160px; }
 tr.clickable { cursor: pointer; } tr.clickable td { border-bottom: 0; }
+.issue-list { list-style: none; margin: .6rem 0 .4rem; padding: .2rem .9rem; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+.issue-list li { display: grid; grid-template-columns: 7rem 1fr auto; column-gap: .75rem; align-items: baseline; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+.issue-key { justify-self: start; font: 600 .78rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: .12rem .45rem; border-radius: 6px; background: var(--card); border: 1px solid var(--line); color: var(--accent); text-decoration: none; }
+.issue-key:hover { border-color: var(--accent); }
+.issue-summary { font-size: .9rem; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.issue-list .hours-track { grid-column: 1 / -1; }
+.issue-list li.issue-total { display: flex; justify-content: space-between; border-bottom: 0; color: var(--muted); }
+.issue-list li.issue-total strong { color: var(--text); }
 tr.detail td { padding-top: 0; white-space: normal; font-size: .85rem; }
 .matrix th, .matrix td { text-align: center; padding: .45rem .25rem; } .matrix td:first-child, .matrix th:first-child { text-align: left; }
 .chip { display: inline-block; color: #fff; border-radius: 6px; padding: .15rem .4rem; font-size: .8rem; text-shadow: 0 1px 2px #0008; }
