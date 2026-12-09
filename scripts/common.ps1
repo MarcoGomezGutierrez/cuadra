@@ -21,6 +21,14 @@ function Asegurar-Env {
     [System.IO.File]::WriteAllText("$Raiz\.env", $lineas)
 }
 
+# Una release trae un fichero VERSION: se fija en .env para que las imágenes coincidan con estos ficheros.
+function Fijar-Version {
+    if (-not (Test-Path "$Raiz\VERSION")) { return }
+    $version = (Get-Content "$Raiz\VERSION" -Raw).Trim()
+    $lineas = @(Get-Content "$Raiz\.env" | Where-Object { $_ -notmatch '^CUADRA_VERSION=' }) + "CUADRA_VERSION=$version"
+    [System.IO.File]::WriteAllText("$Raiz\.env", ($lineas -join "`n") + "`n")
+}
+
 function Asegurar-Docker {
     if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { Mostrar-Error 'No se encuentra Docker. Instala Docker Desktop.' }
     docker info *> $null
