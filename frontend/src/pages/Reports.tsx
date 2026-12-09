@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { api, type Report } from '../api'
 import { hm, iso, longDate, parse, shiftDays, shortDate } from '../format'
 import { t } from '../i18n'
-import { Alert, Badge, Bar, Dot, Kpi, Page, useLoad } from '../ui'
+import { Alert, Badge, Bar, Dot, Kpi, OtherHours, Page, useLoad } from '../ui'
 
 type Mode = 'week' | 'month' | 'quarter' | 'custom'
 type Preset = Exclude<Mode, 'custom'>
@@ -103,8 +103,7 @@ export default function Reports() {
           </section>
           <section className="card">
             <h2>{t.common.outside}</h2>
-            {data.other.length === 0 && <p className="muted">{t.reports.nothing}</p>}
-            {data.other.map((o) => <div className="between" key={o.key}><span>{o.name || o.key}</span><strong>{hm(o.minutes)}</strong></div>)}
+            <OtherHours items={data.other} empty={t.reports.nothing} />
           </section>
         </div>
       </>}

@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
-import type { Status } from './api'
+import type { Other, Status } from './api'
 import { hm } from './format'
 import { language, t } from './i18n'
 
@@ -61,3 +61,31 @@ export function Bar({ logged, target, status }: { logged: number; target: number
 export const Dot = ({ color }: { color: string }) => <span className="dot" style={{ background: color }} />
 
 export const issueUrl = (base: string, key: string) => `${base}/browse/${key}`
+
+/** Horas fuera de los proyectos: una fila por origen, con su peso sobre el total y el total al pie. */
+export function OtherHours({ items, empty }: { items: Other[]; empty: string }) {
+  if (items.length === 0) return <p className="muted">{empty}</p>
+  const sorted = [...items].sort((a, b) => b.minutes - a.minutes)
+  const total = sorted.reduce((a, o) => a + o.minutes, 0)
+  return (
+    <ul className="hours-list">
+      {sorted.map((o) => {
+        const label = o.name || o.key
+        const showKey = o.name && o.key && !o.key.startsWith('cuadra-')
+        return (
+          <li key={o.key}>
+            <div className="hours-main">
+              <span className="hours-name" title={label}>{label}</span>
+              {showKey && <code className="hours-key">{o.key}</code>}
+              <strong className="hours-value">{hm(o.minutes)}</strong>
+            </div>
+            <div className="hours-track" aria-hidden="true">
+              <div style={{ width: `${total ? (o.minutes / total) * 100 : 0}%` }} />
+            </div>
+          </li>
+        )
+      })}
+      <li className="hours-total"><span>{t.common.total}</span><strong>{hm(total)}</strong></li>
+    </ul>
+  )
+}
