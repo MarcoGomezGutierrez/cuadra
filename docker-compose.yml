@@ -17,6 +17,7 @@ services:
       retries: 20
 
   api:
+    image: ghcr.io/marcogomezgutierrez/cuadra-api:${CUADRA_VERSION:-latest}
     build: ./backend
     restart: unless-stopped
     environment:
@@ -33,6 +34,7 @@ services:
       retries: 20
 
   web:
+    image: ghcr.io/marcogomezgutierrez/cuadra-web:${CUADRA_VERSION:-latest}
     build: ./frontend
     restart: unless-stopped
     ports:

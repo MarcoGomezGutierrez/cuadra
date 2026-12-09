@@ -41,7 +41,7 @@ cuadra/
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with Compose v2).
 - Git, or download the repository as a ZIP.
 - A **Jira Cloud** site (`https://your-site.atlassian.net`). Jira Server and Data Center are not supported.
-- An internet connection for the first build.
+- An internet connection for the first install.
 
 You do **not** need to install Python, Node.js or PostgreSQL to use the app.
 
@@ -59,11 +59,11 @@ You do **not** need to install Python, Node.js or PostgreSQL to use the app.
 
 3. Double-click `install.cmd`. It:
    - creates a `.env` file with random secrets, if there is none;
-   - builds and starts the containers;
+   - downloads the published images (or builds them locally if none are available) and starts the containers;
    - creates a **Cuadra** shortcut on your desktop;
    - opens the app.
 
-The first build takes a few minutes. From then on, use the desktop shortcut.
+The first install takes a few minutes. From then on, use the desktop shortcut.
 
 ### macOS and Linux
 
@@ -200,6 +200,17 @@ The stored Jira token can only be decrypted with the same `APP_SECRET_KEY`. With
 | Hours are missing or shown as *Internal* | Check the project sources and click *Reload from Jira* |
 | Error 500 | Run `docker compose logs api --tail 150` and look for the traceback |
 | Forgotten password | `docker compose exec db psql -U cuadra -d cuadra -c "delete from users;"`, then reload the page and create a new one. Your data is kept |
+
+## Releases
+
+Pushing a version tag publishes a release and the Docker images (`cuadra-api` and `cuadra-web`) to GitHub Container Registry:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+`install.cmd` downloads those images; `docker compose up -d --build` builds them from the source instead. To pin a version, set `CUADRA_VERSION=v1.0.0` in `.env`. After the first release, set both packages to **public** in the repository's Packages settings so anyone can download them.
 
 ## Development
 
