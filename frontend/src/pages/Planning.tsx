@@ -3,6 +3,7 @@ import { api, type Settings, type Week, type WeekProject } from '../api'
 import { hm, iso, longDate, parse, shiftDays, shortDate } from '../format'
 import { t } from '../i18n'
 import { Alert, Badge, Bar, Dot, issueUrl, Kpi, OtherHours, Page, useLoad } from '../ui'
+import KpiDetail, { type KpiKey } from '../KpiDetail'
 import WorkdayBalanceCard from '../WorkdayBalanceCard'
 
 function advice(p: WeekProject): string {
@@ -21,6 +22,7 @@ function advice(p: WeekProject): string {
 export default function Planning() {
   const [day, setDay] = useState(iso(new Date()))
   const [open, setOpen] = useState<number | null>(null)
+  const [kpi, setKpi] = useState<KpiKey | null>(null)
   const [syncing, setSyncing] = useState(false)
   const [message, setMessage] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
   const { data, error, reload } = useLoad(() => api<Week>(`/planning/week?day=${day}`), [day])
@@ -65,13 +67,19 @@ export default function Planning() {
           {data.last_sync && !data.last_sync.ok && <span className="tone-over"> · {data.last_sync.message}</span>}
         </p>
         <section className="kpis">
-          <Kpi label={t.planning.loggedHours} value={hm(k.logged)} hint={t.planning.ofWorkday(hm(k.capacity))} />
-          <Kpi label={t.planning.recommendedProjects} value={hm(k.recommended)} hint={t.planning.thisWeek} />
-          <Kpi label={t.planning.toLog} value={hm(k.remaining)} hint={t.planning.untilWeekEnd} />
-          <Kpi label={t.planning.late} value={hm(k.missing_elapsed)} hint={t.planning.pastDays} tone={k.missing_elapsed > 0 ? 'under' : 'ok'} />
-          <Kpi label={t.common.internal} value={hm(k.other)} hint={t.planning.outsideProjects} />
-          <Kpi label={t.planning.balance} value={hm(Math.abs(k.balance))} hint={k.balance > 0 ? t.planning.missing : t.planning.extra} tone={k.balance < 0 ? 'over' : 'ok'} />
+          {([
+            ['logged', t.planning.loggedHours, hm(k.logged), t.planning.ofWorkday(hm(k.capacity)), undefined],
+            ['recommended', t.planning.recommendedProjects, hm(k.recommended), t.planning.thisWeek, undefined],
+            ['toLog', t.planning.toLog, hm(k.remaining), t.planning.untilWeekEnd, undefined],
+            ['late', t.planning.late, hm(k.missing_elapsed), t.planning.pastDays, k.missing_elapsed > 0 ? 'under' : 'ok'],
+            ['internal', t.common.internal, hm(k.other), t.planning.outsideProjects, undefined],
+            ['balance', t.planning.balance, hm(Math.abs(k.balance)), k.balance > 0 ? t.planning.missing : t.planning.extra, k.balance < 0 ? 'over' : 'ok'],
+          ] as const).map(([key, label, value, hint, tone]) => (
+            <Kpi key={key} label={label} value={value} hint={hint} tone={tone} open={kpi === key}
+              onClick={() => setKpi(kpi === key ? null : key)} />
+          ))}
         </section>
+        {kpi && <KpiDetail kpi={kpi} data={data} />}
 
         {data.workday_balance && <WorkdayBalanceCard data={data.workday_balance} onChange={reload} />}
 

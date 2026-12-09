@@ -172,6 +172,11 @@ class Snapshot:
             "projects": rows,
             "other": others,
             "days": day_rows,
+            # Los siete días con su jornada y lo imputado, para explicar de dónde salen los KPIs.
+            "calendar": [{"date": d.isoformat(), "capacity": round(self.cal.capacity(d)),
+                          "logged": round(sum(w.seconds / 60 for w in self.worklogs if w.day == d)),
+                          "elapsed": d <= elapsed_end}
+                         for d in engine.days(start, end)],
             "workday_balance": self.workday_balance(today),
             "last_sync": self.sync_info(),
         }

@@ -43,7 +43,8 @@ export type WorkdayBalance = {
 export type Week = {
   start: string; end: string; today: string; is_current: boolean
   kpis: Record<'capacity' | 'logged' | 'recommended' | 'other' | 'remaining' | 'missing_elapsed' | 'balance' | 'today_capacity' | 'today_logged', number>
-  projects: WeekProject[]; other: Other[]; days: { date: string; capacity: number; logged: number }[]; last_sync: SyncInfo
+  projects: WeekProject[]; other: Other[]; days: { date: string; capacity: number; logged: number }[]
+  calendar: { date: string; capacity: number; logged: number; elapsed: boolean }[]; last_sync: SyncInfo
   workday_balance: WorkdayBalance | null
 }
 export type Report = {

@@ -114,6 +114,9 @@ def test_full_flow(client):
     assert week["kpis"]["other"] == 15                 # People queda como interno
     assert week["days"][1]["logged"] == 150            # zona horaria de Madrid
     assert week["kpis"]["capacity"] == 2490
+    cal = week["calendar"]
+    assert len(cal) == 7 and sum(d["capacity"] for d in cal) == 2490 and sum(d["logged"] for d in cal) == week["kpis"]["logged"]
+    assert all(d["elapsed"] for d in cal)  # semana pasada: todos los días han transcurrido
 
     client.post("/api/calendar/days-off", headers=H,
                 json={"start_date": "2026-11-04", "end_date": "2026-11-04", "kind": "holiday"})

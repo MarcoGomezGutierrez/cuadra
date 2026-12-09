@@ -55,6 +55,13 @@ label.inline { flex-direction: row; align-items: center; gap: .4rem; }
 .hours-track > div { height: 100%; border-radius: 2px; background: var(--accent); opacity: .75; }
 .hours-list li.hours-total { display: flex; justify-content: space-between; border-bottom: 0; padding-bottom: 0; color: var(--muted); }
 .hours-list li.hours-total strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.kpi.pressable { font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.kpi.pressable:hover { border-color: var(--accent); }
+.kpi.pressable.open { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.kpi-detail { margin-top: .75rem; }
+.kpi-detail h2 { margin-top: 0; }
+.kpi-detail tfoot td { font-weight: 700; }
+.kpi-detail .off { color: var(--muted); }
 .kpi { display: flex; flex-direction: column; gap: .2rem; } .kpi strong { font-size: 1.6rem; }
 .muted { color: var(--muted); } .small, small { font-size: .82rem; } .big { font-size: 1.5rem; font-weight: 700; }
 .tone-ok { color: var(--ok); } .tone-over { color: var(--over); } .tone-under { color: var(--under); }

@@ -37,13 +37,19 @@ export const Page = ({ title, subtitle, actions, children }: { title: string; su
   </>
 )
 
-export const Kpi = ({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: Status }) => (
-  <div className="card kpi">
+type KpiProps = { label: string; value: string; hint?: string; tone?: Status; open?: boolean; onClick?: () => void }
+
+export const Kpi = ({ label, value, hint, tone, open, onClick }: KpiProps) => {
+  const body = <>
     <span className="muted">{label}</span>
     <strong className={tone ? `tone-${tone}` : ''}>{value}</strong>
     {hint && <small className="muted">{hint}</small>}
-  </div>
-)
+  </>
+  // Con onClick el KPI es un botón que despliega de dónde sale la cifra.
+  return onClick
+    ? <button type="button" className={`card kpi pressable${open ? ' open' : ''}`} aria-expanded={!!open} onClick={onClick}>{body}</button>
+    : <div className="card kpi">{body}</div>
+}
 
 export const Badge = ({ status }: { status: Status }) => <span className={`badge ${status}`}>{t.status[status]}</span>
 
