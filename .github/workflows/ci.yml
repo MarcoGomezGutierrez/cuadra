@@ -3,7 +3,7 @@ name: CI
 # Tests, web build, the four bundles and a smoke test of each system. Also called by the release workflow.
 on:
   push:
-    branches: [main]
+    branches: ["**"]
   pull_request:
   workflow_dispatch:
   workflow_call:
