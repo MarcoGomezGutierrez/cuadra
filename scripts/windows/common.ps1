@@ -3,7 +3,8 @@ $ErrorActionPreference = 'Stop'
 $App = Split-Path -Parent $PSScriptRoot            # app\: Python, código y web (se reemplaza al actualizar)
 $Datos = Join-Path (Split-Path -Parent $App) 'data' # data\: base de datos, clave y copias (nunca se toca)
 $Puerto = if ($env:CUADRA_PORT) { $env:CUADRA_PORT } else { '8737' }
-$Url = "http://localhost:$Puerto"
+# Las comprobaciones usan 127.0.0.1: "localhost" puede tardar o fallar por IPv6 en algunos equipos.
+$Url = "http://127.0.0.1:$Puerto"
 
 function T($es, $en) { if ((Get-Culture).TwoLetterISOLanguageName -eq 'es') { $es } else { $en } }
 

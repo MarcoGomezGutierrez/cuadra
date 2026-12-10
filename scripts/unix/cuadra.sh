@@ -5,7 +5,7 @@ set -uo pipefail
 APP="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # app/: Python, code and web (replaced on update)
 DATA="$(dirname "$APP")/data"                           # data/: database, key and backups (never touched)
 PORT="${CUADRA_PORT:-8737}"
-URL="http://localhost:$PORT"
+URL="http://127.0.0.1:$PORT"  # not "localhost": it can be slow or fail over IPv6 on some machines
 
 # 0 = this version of Cuadra answers; 1 = nothing answers; 2 = something else uses the port.
 status() {
