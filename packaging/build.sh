@@ -6,8 +6,9 @@
 set -euo pipefail
 
 TARGET="${1:?target required}"
-OUT="${2:-dist}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+mkdir -p "${2:-dist}"
+OUT="$(cd "${2:-dist}" && pwd)"  # absolute: the archive step runs in another folder
 
 # Self-contained Python (python-build-standalone). Pinned by version and SHA-256.
 PBS_TAG="20261208"
@@ -41,7 +42,7 @@ platforms() {
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 STAGE="$WORK/cuadra"
-mkdir -p "$STAGE" "$OUT"
+mkdir -p "$STAGE"
 
 echo "== Python $PY for $TARGET"
 curl -fsSL -o "$WORK/python.tar.gz" \
@@ -69,7 +70,7 @@ echo "${VERSION:-dev}" > "$STAGE/VERSION"
 
 echo "== Archive"
 case "$TARGET" in
-  windows-x64) (cd "$STAGE" && zip -qr "$(cd "$OUT" && pwd)/cuadra-$TARGET.zip" .) ;;
+  windows-x64) (cd "$STAGE" && zip -qr "$OUT/cuadra-$TARGET.zip" .) ;;
   *) tar -C "$STAGE" -czf "$OUT/cuadra-$TARGET.tar.gz" . ;;
 esac
 ls -lh "$OUT"/cuadra-$TARGET.*
