@@ -6,8 +6,8 @@ This repository is public: never add URLs, client names or personal data here.
 ## Rules
 
 ### Architecture
-1. Web in Vite + TypeScript, secured FastAPI backend, PostgreSQL.
-2. Everything runs in local Docker. It is never deployed to production. It opens from the desktop like an application. It runs from the Docker images published with each release.
+1. Web in Vite + TypeScript, secured FastAPI backend, SQLite. The API also serves the built web.
+2. Everything runs on the user's computer, with no server and no Docker. It is never deployed to production. It opens from the desktop like an application. It runs from a self-contained bundle (its own Python) published with each release.
 
 ### Working day and calendar
 3. Monday to Thursday 8h 45m, Friday 6h 30m. Configurable.
@@ -38,19 +38,22 @@ This repository is public: never add URLs, client names or personal data here.
 ### Repository
 21. Public GitHub repository. Commit messages, script names and README in English.
 22. The database is never committed.
-23. Anyone only needs Docker running and one command, without downloading the repository: `get.ps1` on Windows, `get.sh` on macOS and Linux. The same command updates the app, keeping the data and `.env`. From a clone, `install.cmd` and `scripts/install.sh` do the same, and `-Build` / `--build` build the images locally.
-24. The installers read a **published release tag**, never `main`. They download the release bundle and the Docker images of that version and pin `CUADRA_VERSION` in `.env`.
-25. A `v*` tag publishes, through `.github/workflows/release.yml`, the images, the install bundle and the stamped installers. Nothing personal goes into them: no `.env`, database, token or backup.
+23. Anyone needs nothing installed (no Docker, Python or Node) and only one command, without downloading the repository: `get.ps1` on Windows, `get.sh` on macOS and Linux. The same command updates the app. Administrator rights and restarts are never required.
+24. The installers read a **published release tag**, never `main`. They download the bundle of that version for the system and replace `app/` only: `data/` (database, key, backups) is never touched.
+25. A `v*` tag publishes the bundles and the stamped installers through `.github/workflows/release.yml`, only after the CI passes (tests, web build and a smoke test on each system). A tag with a suffix (for example `-rc1`) is a pre-release and never becomes the latest release. Nothing personal goes into the bundles: no `.env`, database, key, token or backup.
+26. Data is never lost when updating or changing system. Every schema change is a numbered migration; the app backs up the database before migrating and refuses to open data from a newer version.
 
 ## Working agreements
 - A. Jira is read-only. Never write to it.
 - B. Every new user-facing text is added in Spanish and English: `frontend/src/locales/es.tsx` and `en.tsx`, and `tr(es, en)` in the backend.
 - C. Never commit `.env`, tokens or backups.
-- D. Warn before changing the database schema: there are no migrations.
+- D. Warn before changing the database schema. Every schema change needs a numbered step in `backend/app/migrations.py` and a test; never edit a published step.
 - E. Before delivering, run the tests and build the frontend.
-- F. `scripts/get.ps1` runs through `iex`: keep it ASCII only and without BOM. The placeholders `__VERSION__` and `__REPO__` in `get.ps1` and `get.sh` are stamped by the release workflow. Keep `install.ps1` and `install.sh` in step.
+- F. `scripts/get.ps1` runs through `iex`: keep it ASCII only and without BOM. The placeholders `__VERSION__` and `__REPO__` in `get.ps1` and `get.sh` are stamped by the release workflow. Keep `scripts/windows` and `scripts/unix` in step.
 - G. Create and push a version tag only when the user asks, after the tests, the frontend build and the installers have been validated.
+- H. Work in a branch: `main` is the development line and users never run it, they only get tags.
 
 ## Checks
-- Backend, from `backend/`: `python -m pytest`. The API tests **drop all tables**: point `DATABASE_URL` to a separate database whose name contains `test` (see "Development" in `README.md`).
+- Backend, from `backend/`: `python -m pytest`. The tests use a temporary data folder and never touch real data.
 - Frontend, from `frontend/`: `npm run build`.
+- Bundle, after building the web: `bash packaging/build.sh <target>`. The CI also smoke-tests it on Windows, macOS and Linux.
