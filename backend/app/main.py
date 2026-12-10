@@ -170,7 +170,7 @@ sync_lock = threading.Lock()
 
 @public.get("/health")
 def health():
-    return {"ok": True}
+    return {"ok": True, "schema": migrations.latest()}  # el lanzador lo usa para reconocer esta versión
 
 
 @public.get("/auth/state")

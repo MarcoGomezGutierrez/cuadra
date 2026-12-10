@@ -92,3 +92,17 @@ def test_web_files_are_served_and_unknown_routes_fall_back_to_index(tmp_path):
     assert c.get("/api/unknown").status_code == 404
     assert "secret" not in c.get("/..%2fsecret.txt").text
     assert "secret" not in c.get("/../secret.txt").text
+
+
+def test_manual_backup_is_a_consistent_copy(tmp_path, monkeypatch):
+    from app import backup, config
+
+    db = tmp_path / "cuadra.db"
+    engine = sqlite_engine(db)
+    migrations.prepare(engine)
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO projects (name, color, active) VALUES ('Aedas', '#0f6fff', 1)"))
+    monkeypatch.setattr(config.env(), "data_dir", str(tmp_path))
+    copy = backup.make()
+    with sqlite3.connect(copy) as conn:
+        assert conn.execute("SELECT name FROM projects").fetchall() == [("Aedas",)]
