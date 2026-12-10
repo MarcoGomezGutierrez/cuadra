@@ -9,3 +9,4 @@ errores.txt
 *.log
 *.sql
 .venv/
+backend/data/

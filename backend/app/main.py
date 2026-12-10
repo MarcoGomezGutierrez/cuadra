@@ -1,3 +1,4 @@
+import pathlib
 import threading
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
@@ -5,17 +6,17 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import i18n, ics, jira, planning, security, settings_store
+from . import i18n, ics, jira, migrations, planning, security, settings_store
 from .i18n import tr
 from .config import env
-from .db import Base, engine, get_db
+from .db import engine, get_db
 from .models import DayOff, Phase, Project, Source, SpecialPeriod, User, Worklog
 
 COLOR = r"^#[0-9a-fA-F]{6}$"
@@ -140,7 +141,7 @@ class CalendarImport(BaseModel):
 # ---------- aplicación ----------
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    Base.metadata.create_all(engine)
+    migrations.prepare(engine)
     yield
 
 
@@ -156,6 +157,9 @@ async def require_app_header(request: Request, call_next):
         return JSONResponse({"detail": tr("Petición no permitida", "Request not allowed")}, status_code=403)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
+    response.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
     return response
 
 
@@ -166,7 +170,7 @@ sync_lock = threading.Lock()
 
 @public.get("/health")
 def health():
-    return {"ok": True}
+    return {"ok": True, "schema": migrations.latest()}  # el lanzador lo usa para reconocer esta versión
 
 
 @public.get("/auth/state")
@@ -452,3 +456,22 @@ def import_calendar(body: CalendarImport, db: Session = Depends(get_db)):
 
 app.include_router(public)
 app.include_router(private)
+
+
+# ---------- web compilada ----------
+def mount_web(application: FastAPI, directory: str) -> None:
+    web = pathlib.Path(directory).resolve()
+
+    @application.get("/{path:path}", include_in_schema=False)
+    def web_file(path: str):
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(404, "Not found")
+        file = (web / path).resolve()
+        if path and file.is_file() and web in file.parents:
+            return FileResponse(file)
+        return FileResponse(web / "index.html")  # las rutas de la web las resuelve React
+
+
+# En la app instalada la sirve esta misma aplicación; en desarrollo la sirve Vite y WEB_DIR queda vacío.
+if env().web_dir:
+    mount_web(app, env().web_dir)

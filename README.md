@@ -8,7 +8,7 @@ The interface is available in **English** and **Spanish**. Choose it on the firs
 
 ## Install
 
-You only need **[Docker](https://www.docker.com/products/docker-desktop/)** running. No Git, and nothing to download by hand: one command installs the latest release, and the same command updates it.
+You need **nothing installed**: no Docker, Python, Node.js or database, no administrator rights and no restart. One command installs the latest release, and the same command updates it.
 
 **Windows** (PowerShell):
 
@@ -24,38 +24,20 @@ curl -fsSL https://github.com/MarcoGomezGutierrez/cuadra/releases/latest/downloa
 
 ```mermaid
 flowchart LR
-    A[Run the command] --> B[Downloads the release files]
-    B --> C[Downloads the Docker images]
-    C --> D[Starts the app]
+    A[Run the command] --> B[Downloads Cuadra<br/>with its own Python]
+    B --> C[Creates the shortcut]
+    C --> D[Opens the app]
     D --> E[http://localhost:8737]
 ```
 
-- **First run:** creates your secrets (`.env`), starts the app and, on Windows, adds a **Cuadra** shortcut to the desktop.
-- **Update:** run the same command again. Your data and `.env` are kept.
-- **Pin a version:** replace `latest/download` with `download/v1.0.0` (any [release](https://github.com/MarcoGomezGutierrez/cuadra/releases) tag).
-- **Where it is installed:** `%LOCALAPPDATA%\Cuadra` on Windows, `~/.local/share/cuadra` on macOS and Linux. Run the [everyday commands](#everyday-commands) from there. To use another folder, set `CUADRA_HOME` before the command.
-- **Already installed from a clone?** Set `CUADRA_HOME` to the clone folder, or copy its `.env` into the new install folder. Your data is tied to that `.env`.
+- **First run:** installs, adds a **Cuadra** shortcut (desktop and Start menu on Windows, Applications on macOS, applications menu on Linux) and opens the app in its own window.
+- **Update:** run the same command again. Your data is never touched.
+- **Pin a version:** replace `latest/download` with `download/v2.0.0` (any [release](https://github.com/MarcoGomezGutierrez/cuadra/releases) tag).
+- **Where it is installed:** `%LOCALAPPDATA%\Cuadra` on Windows, `~/.local/share/cuadra` on macOS and Linux. Inside, `app/` is replaced on every update and `data/` holds your database, key and backups. Set `CUADRA_HOME` before the command to use another folder.
+- **While you use it:** the shortcut starts Cuadra in the background and keeps it running until you sign out or [stop it](#everyday-commands).
+- **Coming from the old Docker version?** The installer stops its containers and moves its files to an `old-docker` folder. Its data is not imported.
 
-You do **not** need Python, Node.js or PostgreSQL. You do need a **Jira Cloud** site (`https://your-site.atlassian.net`); Jira Server and Data Center are not supported.
-
-<details>
-<summary><b>Other ways to install</b></summary>
-
-| Way | When | How |
-|---|---|---|
-| **From the source** | You want to read or change the code | `git clone https://github.com/MarcoGomezGutierrez/cuadra.git`, then `install.cmd -Build` (Windows) or `scripts/install.sh --build` (macOS / Linux). It builds the images instead of downloading them |
-| **From a clone, with the published images** | You cloned but do not want to build | `install.cmd` (Windows) or `scripts/install.sh` (macOS / Linux) |
-| **Docker Compose only** | You prefer no scripts | In a folder with `docker-compose.yml` (from a [release](https://github.com/MarcoGomezGutierrez/cuadra/releases) or a clone), create `.env` as shown below, then `docker compose up -d` |
-
-`.env` for the Compose-only way (run once; keep the file, your data depends on it):
-
-```bash
-printf 'POSTGRES_PASSWORD=%s\nAPP_SECRET_KEY=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > .env
-```
-
-Then open http://localhost:8737.
-
-</details>
+You do need a **Jira Cloud** site (`https://your-site.atlassian.net`); Jira Server and Data Center are not supported.
 
 ## Features
 
@@ -72,51 +54,41 @@ Then open http://localhost:8737.
 
 | Layer | Technology |
 |---|---|
-| Web | React, TypeScript, Vite, served by nginx |
-| API | FastAPI, SQLAlchemy (Python 3.13) |
-| Database | PostgreSQL 17 |
-| Runtime | Docker Compose, local only |
+| Web | React, TypeScript, Vite |
+| API | FastAPI, SQLAlchemy (Python 3.13); it also serves the web |
+| Database | SQLite, a single file |
+| Runtime | A bundle with its own Python, local only. No Docker |
 
 ```
 cuadra/
-├─ backend/            FastAPI app and tests
-├─ frontend/           React app and nginx config
-├─ scripts/            Launchers and installers (PowerShell and shell)
-├─ .github/workflows/  Release: publishes the images and the installers
-├─ docker-compose.yml  The three services: db, api, web
-├─ install.cmd         Windows: install or update, create the desktop shortcut
-└─ backup.cmd          Windows: dump the database to backups/
+├─ backend/            FastAPI app, schema migrations and tests
+├─ frontend/           React app
+├─ packaging/          build.sh: builds the self-contained bundle of each system
+├─ scripts/            get.* installers (attached to every release); windows/ and unix/ launchers
+└─ .github/workflows/  CI and release
 ```
 
-## Database
+## Your data
 
 **There is nothing to create or run by hand.**
 
-- Compose starts PostgreSQL and creates the `cuadra` database and user, with the password from `.env`.
-- The API creates the tables the first time it starts.
-- Data is stored in the Docker volume `cuadra_pgdata`, not in the repository folder. A fresh install on another computer starts empty.
-- The database port is not published; only the app can reach it.
-
-To look inside it:
-
-```bash
-docker compose exec db psql -U cuadra -d cuadra
-```
+- Everything is in the `data/` folder: `cuadra.db` (the database) and `secret.key`, which encrypts the Jira token and signs sessions. Do not delete `secret.key` while you want to keep your data.
+- Updating replaces `app/` only; `data/` is never touched, and it is not affected by which version you install.
+- A new version that changes the data model migrates it automatically when it starts, after saving a backup in `data/backups` (the last 5 are kept). If a migration fails, the app does not start and tells you where the backup is. If your data is newer than the app, it refuses to open it and leaves it untouched: install the latest version.
 
 ## Configuration
 
-### Environment variables
+### Settings
 
-`.env` lives in the install folder (the repository root if you cloned it) and is ignored by Git. The installer creates it.
+Nothing needs to be set for a normal install. These environment variables exist for special cases:
 
 | Variable | Purpose |
 |---|---|
-| `POSTGRES_PASSWORD` | Database password. Use only letters and digits |
-| `APP_SECRET_KEY` | Signs sessions and encrypts the Jira token. At least 32 characters |
-
-The time zone used to date worklogs is `Europe/Madrid`. To change it, edit `TIMEZONE` in `docker-compose.yml` and run the installation again.
-
-Never commit `.env`, and do not delete it while you want to keep your data.
+| `CUADRA_HOME` | Install folder, read by the installer. Default: see [Install](#install) |
+| `CUADRA_PORT` | Port of the app, read by the launchers. Default `8737` |
+| `DATA_DIR` | Folder of `cuadra.db` and `secret.key`. The launchers set it to `data/` |
+| `APP_SECRET_KEY` | Overrides `secret.key`. At least 32 characters |
+| `TIMEZONE` | Time zone used to date worklogs. Default `Europe/Madrid` |
 
 ### First run
 
@@ -167,79 +139,52 @@ Copy `frontend/src/locales/en.tsx`, translate it and register it in `frontend/sr
 
 ## Everyday commands
 
-Run them from the install folder.
+Run them from the `app/scripts` folder inside the install folder.
 
-| Task | Command |
-|---|---|
-| Start | Desktop shortcut, or `docker compose up -d` |
-| Stop | `docker compose stop` |
-| Status | `docker compose ps` |
-| API logs | `docker compose logs api --tail 150` |
-| Update | Run the install command again (from a clone: `git pull`, then `install.cmd -Build`) |
-| Delete all data | `docker compose down -v` (**cannot be undone**) |
-| Uninstall | `docker compose down -v` (**deletes your data**), then delete the install folder |
+| Task | Windows | macOS and Linux |
+|---|---|---|
+| Start | **Cuadra** shortcut | **Cuadra** launcher, or `cuadra.sh` |
+| Stop | `stop.ps1` | `cuadra.sh stop` |
+| Backup | `backup.ps1` | `backup.sh` |
+| Update | Run the install command again | Run the install command again |
+| Uninstall | Stop it, then delete the install folder (**this deletes your data**) | Same |
 
-## Backup and restore (optional)
+Logs are in `data/cuadra.log` and `data/cuadra-error.log`.
 
-On Windows, `backup.cmd` writes an SQL dump to `backups/`. Elsewhere:
+## Backup and restore
 
-```bash
-mkdir -p backups
-docker compose exec -T db pg_dump -U cuadra -d cuadra > backups/cuadra.sql
-```
+Backups are SQLite files in `data/backups`: the app makes one before every migration, and `backup.ps1` / `backup.sh` make one on demand. Keep `secret.key` with them: the stored Jira token can only be decrypted with it.
 
-To restore a dump, replacing all current data (replace the file name):
-
-```bash
-docker compose down -v
-docker compose up -d --wait db
-docker compose cp backups/cuadra.sql db:/tmp/restore.sql
-docker compose exec -T db psql -U cuadra -d cuadra -v ON_ERROR_STOP=1 -f /tmp/restore.sql
-docker compose up -d
-```
-
-The stored Jira token can only be decrypted with the same `APP_SECRET_KEY`. With a different one, enter the token again.
+To restore one: stop Cuadra, delete `cuadra.db-wal` and `cuadra.db-shm` if they exist, copy the backup over `data/cuadra.db` and start Cuadra.
 
 ## Troubleshooting
 
 | Problem | Solution |
 |---|---|
-| Docker does not respond | Open Docker Desktop, wait until it is running and try again |
-| The `api` container fails with a password authentication error | The volume was created with a different `.env` (for example, you switched from a clone to the one-command install). Restore the old `.env`, or delete the data with `docker compose down -v` |
-| Port 8737 is in use | Change it in `docker-compose.yml` and in `$Url` in `scripts/common.ps1` |
+| The app does not start | Read `data/cuadra-error.log` |
+| Port 8737 is in use | Stop the other program, or set `CUADRA_PORT` to another port before starting. If it is the old Docker version, run `docker compose down` in its folder |
+| Windows SmartScreen or an antivirus blocks it | The bundle is not code-signed. Allow it, or ask your IT team |
+| "Data from a newer version" | Install the latest version; your data was not modified |
 | Jira rejects the credentials | Check the email and create a new token without scopes |
 | Hours are missing or shown as *Internal* | Check the project sources and click *Reload from Jira* |
-| Error 500 | Run `docker compose logs api --tail 150` and look for the traceback |
-| Forgotten password | `docker compose exec db psql -U cuadra -d cuadra -c "delete from users;"`, then reload the page and create a new one. Your data is kept |
+| Forgotten password | Stop Cuadra and run `app/python/python.exe -c "import sqlite3; c = sqlite3.connect('data/cuadra.db'); c.execute('delete from users'); c.commit()"` (on macOS and Linux, `app/python/bin/python3`) from the install folder. Reload the page and create a new one. Your data is kept |
 
 ## Releases
 
-Pushing a version tag publishes everything. The installers always read a **published tag**, never `main`.
+Pushing a version tag publishes everything, and only if the tests, the web build and a smoke test of the bundle on Ubuntu, Windows and macOS pass. The installers always read a **published tag**, never `main`.
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v2.0.0
+git push origin v2.0.0
 ```
 
-The [workflow](.github/workflows/release.yml) then:
+A tag with a suffix (`v2.0.0-rc1`) is published as a pre-release and never becomes the one the install command downloads. To try it, use its own URL: `.../releases/download/v2.0.0-rc1/get.ps1`.
 
-| Publishes | Used by |
-|---|---|
-| Docker images `cuadra-api` and `cuadra-web` (tagged with the version and `latest`) in GitHub Container Registry | The installers, which download them |
-| `cuadra.zip` and `cuadra.tar.gz`: Compose file, scripts and a `VERSION` file | The installers |
-| `get.ps1` and `get.sh`, stamped with the version | The one-line install commands |
-
-The installer pins `CUADRA_VERSION` in `.env` to the release, so images and files always match. The packages must be public for anyone to download them.
+The [workflow](.github/workflows/release.yml) publishes the three bundles (`cuadra-windows-x64.zip`, `cuadra-macos-arm64.tar.gz`, `cuadra-linux-x64.tar.gz`) and the `get.ps1` and `get.sh` installers, stamped with the version.
 
 ## Development
 
 Requirements: Python 3.13 and Node.js 22.
-
-The Compose database is not reachable from your machine, so start a separate one for development:
-
-```bash
-docker run -d --name cuadra-dev-db -e POSTGRES_USER=cuadra -e POSTGRES_PASSWORD=cuadra -e POSTGRES_DB=cuadra -p 127.0.0.1:5432:5432 postgres:17-alpine
-```
 
 **API** (http://localhost:8000):
 
@@ -248,12 +193,10 @@ cd backend
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
-export DATABASE_URL=postgresql+psycopg://cuadra:cuadra@localhost:5432/cuadra
-export APP_SECRET_KEY=development-only-secret-key-0123456789
 uvicorn app.main:app --reload --port 8000
 ```
 
-In PowerShell, set variables with `$env:NAME="value"` instead of `export`.
+In development the data goes to `backend/data` (ignored by Git), so it never touches the data of an installed Cuadra.
 
 **Web** (http://localhost:5173, proxies `/api` to port 8000):
 
@@ -263,20 +206,26 @@ npm ci
 npm run dev
 ```
 
-**Tests** (from `backend/`, with the virtual environment active and `APP_SECRET_KEY` set). The API tests **drop all tables**, so use a separate database whose name contains `test`:
+**Tests** (from `backend/`). They use a temporary data folder, so there is nothing to configure:
 
 ```bash
-docker exec cuadra-dev-db createdb -U cuadra cuadra_test
-DATABASE_URL=postgresql+psycopg://cuadra:cuadra@localhost:5432/cuadra_test pytest
+python -m pytest
 ```
+
+**Changing the data model:** add a numbered step to `MIGRATIONS` in `backend/app/migrations.py` and a test for it; never edit a published step. Users' data is migrated when the app starts.
+
+**Building a bundle** (needs `curl`, `tar`, `zip` and Python 3.13): build the web with `npm run build` in `frontend/`, then run `bash packaging/build.sh linux-x64 dist`. The targets are `windows-x64`, `macos-arm64` and `linux-x64`.
 
 ## Security
 
 - The app only listens on `127.0.0.1`. It is not meant to be deployed to a server or exposed to a network.
+- It runs with your user's permissions, and its data lives in your user profile.
 - Passwords are hashed with Argon2; sessions use an `HttpOnly`, `SameSite=Strict` cookie.
 - The Jira token and the calendar link are stored encrypted.
 
 ## Limitations
 
 - No direct integration with time-tracking tools: days off are added by hand or imported from a calendar.
-- No database migrations: if a future version changes the data model, existing data may need to be recreated.
+- macOS is supported on Apple Silicon only: `cryptography` no longer publishes wheels for Intel Macs.
+- The bundles are not code-signed, so SmartScreen or an antivirus may warn.
+- Single user and single computer: there is no sync between computers; use the backups to move your data.

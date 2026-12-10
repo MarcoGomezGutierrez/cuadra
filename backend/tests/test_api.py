@@ -1,6 +1,5 @@
-"""Prueba de extremo a extremo contra PostgreSQL real y un Jira simulado."""
+"""Prueba de extremo a extremo contra SQLite y un Jira simulado."""
 import json
-import os
 import re
 from datetime import date
 
@@ -11,9 +10,6 @@ from fastapi.testclient import TestClient
 from app import jira as jira_module
 from app.db import Base, engine
 from app.main import app
-
-if "test" not in os.environ.get("DATABASE_URL", ""):
-    pytest.skip("Necesita DATABASE_URL apuntando a una base cuyo nombre contenga 'test'", allow_module_level=True)
 
 H = {"x-cuadra": "1"}
 ME = "me"
