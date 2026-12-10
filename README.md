@@ -180,7 +180,7 @@ git push origin v2.0.0
 
 A tag with a suffix (`v2.0.0-rc1`) is published as a pre-release and never becomes the one the install command downloads. To try it, use its own URL: `.../releases/download/v2.0.0-rc1/get.ps1`.
 
-The [workflow](.github/workflows/release.yml) publishes the four bundles (`cuadra-windows-x64.zip`, `cuadra-macos-arm64.tar.gz`, `cuadra-macos-x64.tar.gz`, `cuadra-linux-x64.tar.gz`) and the `get.ps1` and `get.sh` installers, stamped with the version.
+The [workflow](.github/workflows/release.yml) publishes the three bundles (`cuadra-windows-x64.zip`, `cuadra-macos-arm64.tar.gz`, `cuadra-linux-x64.tar.gz`) and the `get.ps1` and `get.sh` installers, stamped with the version.
 
 ## Development
 
@@ -214,7 +214,7 @@ python -m pytest
 
 **Changing the data model:** add a numbered step to `MIGRATIONS` in `backend/app/migrations.py` and a test for it; never edit a published step. Users' data is migrated when the app starts.
 
-**Building a bundle** (needs `curl`, `tar`, `zip` and Python 3.13): build the web with `npm run build` in `frontend/`, then run `bash packaging/build.sh linux-x64 dist`. The targets are `windows-x64`, `macos-arm64`, `macos-x64` and `linux-x64`.
+**Building a bundle** (needs `curl`, `tar`, `zip` and Python 3.13): build the web with `npm run build` in `frontend/`, then run `bash packaging/build.sh linux-x64 dist`. The targets are `windows-x64`, `macos-arm64` and `linux-x64`.
 
 ## Security
 
@@ -226,5 +226,6 @@ python -m pytest
 ## Limitations
 
 - No direct integration with time-tracking tools: days off are added by hand or imported from a calendar.
+- macOS is supported on Apple Silicon only: `cryptography` no longer publishes wheels for Intel Macs.
 - The bundles are not code-signed, so SmartScreen or an antivirus may warn.
 - Single user and single computer: there is no sync between computers; use the backups to move your data.

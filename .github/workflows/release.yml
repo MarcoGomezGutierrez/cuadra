@@ -54,5 +54,5 @@ jobs:
           flags=""
           case "$GITHUB_REF_NAME" in *-*) flags="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --generate-notes $flags \
-            dist/cuadra-windows-x64.zip dist/cuadra-macos-arm64.tar.gz dist/cuadra-macos-x64.tar.gz \
+            dist/cuadra-windows-x64.zip dist/cuadra-macos-arm64.tar.gz \
             dist/cuadra-linux-x64.tar.gz dist/get.ps1 dist/get.sh

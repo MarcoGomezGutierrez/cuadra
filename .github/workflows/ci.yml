@@ -57,7 +57,7 @@ jobs:
           path: frontend/dist
       - name: Build the bundles
         run: |
-          for target in windows-x64 macos-arm64 macos-x64 linux-x64; do
+          for target in windows-x64 macos-arm64 linux-x64; do
             VERSION="${{ github.ref_name }}" bash packaging/build.sh "$target" dist
           done
       - uses: actions/upload-artifact@v4

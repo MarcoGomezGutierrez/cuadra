@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the self-contained bundle (own Python + code + web) for one target.
-# Usage: packaging/build.sh <windows-x64|macos-arm64|macos-x64|linux-x64> [output dir]
+# Usage: packaging/build.sh <windows-x64|macos-arm64|linux-x64> [output dir]
 # Needs: bash, curl, tar, sha256sum, zip (Windows only), python3.13 with pip, and the built web in frontend/dist.
 # Dependencies are downloaded as wheels for the TARGET system, so one Linux machine builds every bundle.
 set -euo pipefail
@@ -16,7 +16,6 @@ PY="3.13.18"
 case "$TARGET" in
   windows-x64) TRIPLE="x86_64-pc-windows-msvc";   SHA="6d098792842b513c60c6e96f087257553cc705b9e06e8d7a200e10021eaf1c05"; SITE="python/Lib/site-packages" ;;
   macos-arm64) TRIPLE="aarch64-apple-darwin";     SHA="84822e190b61355cb221ae0f376a29e386f0017e908876914c6bc0a15886b45a"; SITE="python/lib/python3.13/site-packages" ;;
-  macos-x64)   TRIPLE="x86_64-apple-darwin";      SHA="6680a3d717b40d522eb4b5bc3ee564b12d78e1b9dfb4a04630d8f158640aa1d0"; SITE="python/lib/python3.13/site-packages" ;;
   linux-x64)   TRIPLE="x86_64-unknown-linux-gnu"; SHA="7bbc44ee15a9fc40f164506682064d1014695a9cbec99e3c1cba7ae7e37a2f4b"; SITE="python/lib/python3.13/site-packages" ;;
   *) echo "Unknown target: $TARGET" >&2; exit 1 ;;
 esac
@@ -31,9 +30,6 @@ platforms() {
     macos-arm64)
       for v in 11 12 13 14 15; do echo "macosx_${v}_0_arm64"; echo "macosx_${v}_0_universal2"; done
       echo "macosx_10_9_universal2"; echo "macosx_10_13_universal2" ;;
-    macos-x64)
-      for v in 9 10 11 12 13 14 15; do echo "macosx_10_${v}_x86_64"; echo "macosx_10_${v}_universal2"; done
-      for v in 11 12 13 14 15; do echo "macosx_${v}_0_x86_64"; echo "macosx_${v}_0_universal2"; done ;;
   esac
 }
 

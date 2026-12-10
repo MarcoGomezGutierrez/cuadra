@@ -21,7 +21,7 @@ done
 case "$(uname -s)-$(uname -m)" in
   Linux-x86_64) TARGET="linux-x64" ;;
   Darwin-arm64) TARGET="macos-arm64" ;;
-  Darwin-x86_64) TARGET="macos-x64" ;;
+  Darwin-x86_64) echo "Intel Macs are not supported: the macOS bundle is for Apple Silicon." >&2; exit 1 ;;
   *) echo "Unsupported system: $(uname -s) $(uname -m)" >&2; exit 1 ;;
 esac
 
