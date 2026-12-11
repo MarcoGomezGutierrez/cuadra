@@ -184,21 +184,20 @@ The [workflow](.github/workflows/release.yml) publishes the three bundles (`cuad
 
 ## Development
 
-Requirements: Python 3.13 and Node.js 22.
+Requirements: Python 3.13 and Node.js 22. If you do not have Python, [uv](https://docs.astral.sh/uv/) installs it for you.
+
+Development never touches an installed Cuadra: it uses its own database (`backend/data`, ignored by Git), other ports and a separate cookie jar (see below). Nothing here changes what a release publishes; only a `v*` tag does.
 
 **API** (http://localhost:8000):
 
 ```bash
 cd backend
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\Activate.ps1
-pip install -r requirements-dev.txt
-uvicorn app.main:app --reload --port 8000
+uv venv --python 3.13            # or: python -m venv .venv
+uv pip install -r requirements-dev.txt   # or: pip install -r requirements-dev.txt
+uv run uvicorn app.main:app --reload --port 8000
 ```
 
-In development the data goes to `backend/data` (ignored by Git), so it never touches the data of an installed Cuadra.
-
-**Web** (http://localhost:5173, proxies `/api` to port 8000):
+**Web** (proxies `/api` to port 8000), in another terminal:
 
 ```bash
 cd frontend
@@ -206,11 +205,15 @@ npm ci
 npm run dev
 ```
 
+Open **http://127.0.0.1:5173**, not `localhost`. The session cookie has the same name in every Cuadra and cookies ignore ports, so signing in on `localhost:5173` would sign you out of an installed Cuadra (which runs on `localhost:8737`).
+
 **Tests** (from `backend/`). They use a temporary data folder, so there is nothing to configure:
 
 ```bash
-python -m pytest
+uv run python -m pytest          # or: python -m pytest
 ```
+
+**Checking the built web served by the API** (as in an install, without building a bundle): run `npm run build` in `frontend/`, then start the API with `WEB_DIR=../frontend/dist` and a throwaway `DATA_DIR`.
 
 **Changing the data model:** add a numbered step to `MIGRATIONS` in `backend/app/migrations.py` and a test for it; never edit a published step. Users' data is migrated when the app starts.
 
