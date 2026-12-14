@@ -79,7 +79,7 @@ Rules:
 - E. Before delivering, run the tests and build the frontend.
 - F. `scripts/get.ps1` runs through `iex`: keep it ASCII only and without BOM. The placeholders `__VERSION__` and `__REPO__` in `get.ps1` and `get.sh` are stamped by the release workflow. Keep `scripts/windows` and `scripts/unix` in step.
 - G. Create and push a version tag only when the user asks, after the tests, the frontend build and the installers have been validated.
-- H. Work in a branch: `main` is the development line and users never run it, they only get tags.
+- H. Branches: work in a branch created from `develop` and open a pull request into `develop`. `main` only accepts pull requests from `develop` (the `pr-source` check enforces it) and users never run `develop` or `main`, they only get tags. Merge with a merge commit, never squash. Only the owner merges (rulesets `protect-develop` and `protect-main`); never merge a pull request or change a ruleset without being asked.
 
 ## Checks
 - Backend, from `backend/`: `python -m pytest` (`uv run python -m pytest` if Python is not installed). The tests use a temporary data folder and never touch real data.

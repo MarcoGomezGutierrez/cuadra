@@ -1,0 +1,27 @@
+name: PR source
+
+# main only accepts pull requests that come from the develop branch of this repository.
+# The branch rulesets cannot restrict the source of a pull request, so this check does it.
+# It is a required status check of the protect-main ruleset.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the source branch
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          THIS_REPO: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REPO" != "$THIS_REPO" ] || [ "$HEAD_REF" != "develop" ]; then
+            echo "::error::main only accepts pull requests from the develop branch of $THIS_REPO"
+            exit 1
+          fi
