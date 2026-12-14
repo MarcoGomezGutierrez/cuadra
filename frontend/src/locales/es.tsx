@@ -184,7 +184,7 @@ const es = {
       overtime: 'Horas extra máximas (minutos por semana)', overtimeHelp: '0 = solo se redistribuye entre tus proyectos, sin superar lo asignado.',
       under: 'Aviso «muy por debajo» (%)', underHelp: 'Se avisa si llevas este porcentaje menos de lo que tocaba hasta ayer.',
     },
-    preferences: { title: 'Apariencia', theme: 'Tema', light: 'Claro', dark: 'Oscuro', accent: 'Color principal', sidebar: 'Color del menú lateral' },
+    preferences: { unsavedTitle: 'Cambios sin guardar', unsavedText: 'Has cambiado las preferencias y no las has guardado. Si sales, se descartarán y se volverá a los valores guardados.', discard: 'Descartar cambios', stay: 'Seguir editando', title: 'Apariencia', theme: 'Tema', light: 'Claro', dark: 'Oscuro', accent: 'Color principal', sidebar: 'Color del menú lateral' },
     security: { title: 'Cambiar contraseña', current: 'Actual', new: 'Nueva', change: 'Cambiar', changed: 'Contraseña cambiada.' },
   },
   calendar: {

@@ -185,7 +185,7 @@ const en: Dictionary = {
       overtime: 'Maximum overtime (minutes per week)', overtimeHelp: '0 = hours are only moved between your projects, never above what is assigned.',
       under: '“Well below” warning (%)', underHelp: 'You are warned when you are this percentage below what was expected up to yesterday.',
     },
-    preferences: { title: 'Appearance', theme: 'Theme', light: 'Light', dark: 'Dark', accent: 'Main colour', sidebar: 'Side menu colour' },
+    preferences: { unsavedTitle: 'Unsaved changes', unsavedText: 'You changed the preferences and did not save them. If you leave, they will be discarded and the saved values will be restored.', discard: 'Discard changes', stay: 'Keep editing', title: 'Appearance', theme: 'Theme', light: 'Light', dark: 'Dark', accent: 'Main colour', sidebar: 'Side menu colour' },
     security: { title: 'Change password', current: 'Current', new: 'New', change: 'Change', changed: 'Password changed.' },
   },
   calendar: {

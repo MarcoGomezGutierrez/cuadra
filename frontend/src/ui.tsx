@@ -51,6 +51,27 @@ export const Kpi = ({ label, value, hint, tone, open, onClick }: KpiProps) => {
     : <div className="card kpi">{body}</div>
 }
 
+/** Diálogo de confirmación: seguir adelante (confirm) o quedarse (cancel, también con Escape). */
+export function ConfirmDialog({ title, text, confirm, cancel, onConfirm, onCancel }: { title: string; text: string; confirm: string; cancel: string; onConfirm: () => void; onCancel: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancel() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onCancel])
+  return (
+    <div className="overlay center" role="presentation">
+      <div className="card stack dialog" role="alertdialog" aria-modal="true" aria-labelledby="dialog-title">
+        <h2 id="dialog-title">{title}</h2>
+        <p>{text}</p>
+        <div className="row end">
+          <button type="button" autoFocus onClick={onCancel}>{cancel}</button>
+          <button type="button" className="primary" onClick={onConfirm}>{confirm}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export const Badge = ({ status }: { status: Status }) => <span className={`badge ${status}`}>{t.status[status]}</span>
 
 /** Barra de horas imputadas frente a objetivo; la marca vertical es el objetivo. */

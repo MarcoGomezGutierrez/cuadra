@@ -1,13 +1,14 @@
-import { type FormEvent, useEffect, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { useBlocker } from 'react-router-dom'
 import { api, type CalendarData, type Settings } from '../api'
 import { clock, longDate, toMinutes } from '../format'
 import { LANGUAGES, type Language, language, setLanguage, t } from '../i18n'
 import { applyTheme } from '../theme'
-import { Alert, Page, useLoad } from '../ui'
+import { Alert, ConfirmDialog, Page, useLoad } from '../ui'
 import YearCalendar from './YearCalendar'
 
 type Notify = (kind: 'error' | 'success', text: string) => void
-type Props = { settings: Settings; onChange: (s: Settings) => void; notify: Notify }
+type Props = { settings: Settings; onChange: (s: Settings) => void; notify: Notify; onDirty?: (dirty: boolean) => void }
 
 async function attempt(notify: Notify, action: () => Promise<string | void>) {
   try {
@@ -148,9 +149,17 @@ function PlanningTab({ settings, onChange, notify }: Props) {
   )
 }
 
-function PreferencesTab({ settings, onChange, notify }: Props) {
+function PreferencesTab({ settings, onChange, notify, onDirty }: Props) {
   const [form, setForm] = useState({ ...settings.preferences, language })
+  // Vista previa en vivo: el tema se aplica mientras se edita, pero solo lo guardado es definitivo.
   useEffect(() => applyTheme(form), [form])
+  const saved = useRef(settings.preferences)
+  saved.current = settings.preferences
+  const s = settings.preferences
+  const dirty = form.theme !== s.theme || form.accent !== s.accent || form.sidebar !== s.sidebar || form.language !== language
+  useEffect(() => onDirty?.(dirty), [dirty, onDirty])
+  // Al salir de la pestaña se vuelve siempre a lo guardado (si se guardó, es lo nuevo).
+  useEffect(() => () => { onDirty?.(false); applyTheme(saved.current) }, [onDirty])
   // Si se cambia desde el menú lateral, este desplegable lo refleja y no lo revierte al guardar.
   useEffect(() => setForm((f) => ({ ...f, language })), [language])
   return (
@@ -188,14 +197,39 @@ export default function Config() {
   const [tab, setTab] = useState<keyof typeof TABS>('jira')
   const [message, setMessage] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
   const Current = TABS[tab]
+  const [dirty, setDirty] = useState(false)
+  const [wantedTab, setWantedTab] = useState<keyof typeof TABS | null>(null)
+  // Navegar a otra pantalla con cambios sin guardar pide confirmación.
+  const blocker = useBlocker(dirty)
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+  const go = (key: keyof typeof TABS) => { setTab(key); setMessage(null) }
+  const asking = blocker.state === 'blocked' || wantedTab !== null
   return (
     <Page title={t.config.title}>
       <div className="tabs">
-        {(Object.keys(TABS) as (keyof typeof TABS)[]).map((key) => <button key={key} className={tab === key ? 'primary' : ''} onClick={() => { setTab(key); setMessage(null) }}>{t.config.tabs[key]}</button>)}
+        {(Object.keys(TABS) as (keyof typeof TABS)[]).map((key) => <button key={key} className={tab === key ? 'primary' : ''} onClick={() => (dirty && key !== tab ? setWantedTab(key) : go(key))}>{t.config.tabs[key]}</button>)}
       </div>
       <Alert>{error}</Alert>
       <Alert kind={message?.kind}>{message?.text}</Alert>
-      {data && <Current settings={data} onChange={setData} notify={(kind, text) => setMessage({ kind, text })} />}
+      {data && <Current settings={data} onChange={setData} onDirty={setDirty} notify={(kind, text) => setMessage({ kind, text })} />}
+      {asking && (
+        <ConfirmDialog
+          title={t.config.preferences.unsavedTitle} text={t.config.preferences.unsavedText}
+          confirm={t.config.preferences.discard} cancel={t.config.preferences.stay}
+          onCancel={() => { if (blocker.state === 'blocked') blocker.reset(); setWantedTab(null) }}
+          onConfirm={() => {
+            // Al cambiar de pestaña o de pantalla la pestaña se desmonta y revierte el tema.
+            if (wantedTab) go(wantedTab)
+            setWantedTab(null)
+            if (blocker.state === 'blocked') blocker.proceed()
+          }}
+        />
+      )}
     </Page>
   )
 }
