@@ -31,5 +31,15 @@ def put_balance_adjustment(body: BalanceAdjustment, month: str = Path(pattern=MO
 
 
 @router.post("/sync")
-def run_sync(db: Session = Depends(get_db)):
-    return {"message": sync_service.run(db, dates.today())}
+def start_sync(db: Session = Depends(get_db)):
+    return sync_service.start(db, dates.today())
+
+
+@router.delete("/sync")
+def cancel_sync():
+    return sync_service.cancel()
+
+
+@router.get("/sync")
+def sync_status():
+    return sync_service.status()

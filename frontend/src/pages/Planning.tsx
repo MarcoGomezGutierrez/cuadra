@@ -4,6 +4,7 @@ import { hm, iso, longDate, parse, shiftDays, shortDate } from '../format'
 import { t } from '../i18n'
 import { Alert, Badge, Bar, Dot, IssueHours, Kpi, OtherHours, Page, useLoad } from '../ui'
 import KpiDetail, { type KpiKey } from '../KpiDetail'
+import { useSync } from '../SyncProvider'
 import WorkdayBalanceCard from '../WorkdayBalanceCard'
 
 function advice(p: WeekProject): string {
@@ -23,25 +24,10 @@ export default function Planning() {
   const [day, setDay] = useState(iso(new Date()))
   const [open, setOpen] = useState<number | null>(null)
   const [kpi, setKpi] = useState<KpiKey | null>(null)
-  const [syncing, setSyncing] = useState(false)
-  const [message, setMessage] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
-  const { data, error, reload } = useLoad(() => api<Week>(`/planning/week?day=${day}`), [day])
+  const sync = useSync()
+  const { data, error, reload } = useLoad(() => api<Week>(`/planning/week?day=${day}`), [day, sync.version])
   const settings = useLoad(() => api<Settings>('/settings'), [])
   const base = settings.data?.jira.base_url ?? ''
-
-  async function sync() {
-    setSyncing(true)
-    setMessage(null)
-    try {
-      const result = await api<{ message: string }>('/sync', 'POST')
-      setMessage({ kind: 'success', text: result.message })
-      await reload()
-    } catch (e) {
-      setMessage({ kind: 'error', text: (e as Error).message })
-    } finally {
-      setSyncing(false)
-    }
-  }
 
   const k = data?.kpis
   const todayRows = data?.projects.filter((p) => p.today > 0 || p.logged_today > 0) ?? []
@@ -53,11 +39,10 @@ export default function Planning() {
         <button onClick={() => setDay(shiftDays(day, -7))} aria-label={t.planning.previousWeek}>←</button>
         <button onClick={() => setDay(iso(new Date()))}>{t.planning.today}</button>
         <button onClick={() => setDay(shiftDays(day, 7))} aria-label={t.planning.nextWeek}>→</button>
-        <button className="primary" onClick={sync} disabled={syncing}>{syncing ? t.planning.reading : t.planning.reload}</button>
+        <button className="primary" onClick={() => void sync.start()} disabled={sync.status?.running}>{sync.status?.running ? t.planning.reading : t.planning.reload}</button>
       </>}
     >
       <Alert>{error}</Alert>
-      <Alert kind={message?.kind}>{message?.text}</Alert>
       {settings.data && !settings.data.jira.has_token && (
         <Alert kind="info">{t.planning.start}</Alert>
       )}

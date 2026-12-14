@@ -21,6 +21,18 @@ const es = {
     enter: 'Introduce tu contraseña', first: 'Primera vez: crea tu contraseña (mínimo 8 caracteres)', password: 'Contraseña',
     repeat: 'Repite la contraseña', mismatch: 'Las contraseñas no coinciden', submit: 'Entrar', create: 'Crear y entrar',
   },
+  sync: {
+    title: 'Leyendo Jira',
+    phases: { idle: '', connect: 'Conectando', search: 'Buscando incidencias con horas tuyas', worklogs: 'Leyendo horas', classify: 'Asignando a proyectos', save: 'Guardando' },
+    progress: (done: number, total: number) => `${done} de ${total} incidencias`,
+    found: (issues: number, worklogs: number) => `${issues} incidencias · ${worklogs} registros de horas hasta ahora`,
+    elapsed: (time: string) => `Llevas ${time}`,
+    remaining: (time: string) => `Quedan unos ${time}`,
+    estimating: 'Calculando el tiempo restante…',
+    closingIn: (s: number) => `Se cierra en ${s} s`, paused: 'Detenido mientras tienes el ratón encima',
+    cancel: 'Cancelar', cancelling: 'Cancelando…',
+    cancelled: 'Lectura cancelada. Las horas guardadas siguen como estaban.',
+  },
   planning: {
     title: 'Planificación',
     week: (from: string, to: string) => `Semana del ${from} al ${to}`,

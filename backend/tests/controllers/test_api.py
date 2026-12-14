@@ -1,6 +1,8 @@
 """Prueba de extremo a extremo contra SQLite y un Jira simulado."""
 import json
 import re
+import threading
+import time
 from datetime import date
 
 import httpx
@@ -14,6 +16,17 @@ from app.main import app
 
 H = {"x-cuadra": "1"}
 ME = "me"
+
+
+def sync_and_wait(client):
+    """La lectura de Jira corre en segundo plano: se lanza y se espera a que termine."""
+    assert client.post("/api/sync", headers=H).status_code == 200
+    for _ in range(200):
+        status = client.get("/api/sync").json()
+        if not status["running"]:
+            return status
+        time.sleep(0.05)
+    raise AssertionError("la lectura no termina")
 
 
 def issue(key, project, parent=None):
@@ -103,7 +116,8 @@ def test_full_flow(client):
     overlap = {**b, "name": "Solape", "sources": [], "phases": [phase, {**phase, "start_date": "2026-12-01"}]}
     assert client.post("/api/projects", json=overlap, headers=H).status_code == 422
 
-    assert client.post("/api/sync", headers=H).status_code == 200
+    done = sync_and_wait(client)
+    assert done["error"] == "" and "registros de" in done["message"]
     week = client.get("/api/planning/week?day=2026-11-04").json()
     by_name = {p["name"]: p for p in week["projects"]}
     assert by_name["Aedas"]["logged"] == 60            # ignora las horas de otra persona
@@ -170,7 +184,7 @@ def test_workday_balance(client, monkeypatch):
     assert client.get("/api/planning/week").json()["workday_balance"] is None  # todavía sin horas
     good = {"base_url": "https://lisdata.atlassian.net", "email": "a@b.es", "token": "t0ken-secreto"}
     client.put("/api/settings/jira", json=good, headers=H)
-    assert client.post("/api/sync", headers=H).status_code == 200
+    sync_and_wait(client)
     client.post("/api/calendar/days-off", headers=H,
                 json={"start_date": "2026-01-01", "end_date": "2026-01-01", "kind": "holiday"})
 
@@ -207,3 +221,70 @@ def test_workday_balance(client, monkeypatch):
     monkeypatch.setattr("app.utils.dates.today", lambda: date(2027, 1, 1))  # cada año empieza de cero
     fresh = client.get("/api/planning/week").json()["workday_balance"]
     assert fresh["balance"] == 0 and fresh["months"] == []
+
+
+def test_sync_runs_in_background_and_reports_progress(client, monkeypatch):
+    client.post("/api/auth/setup", json={"password": "secreta123"}, headers=H)
+    good = {"base_url": "https://x.atlassian.net", "email": "a@b.es", "token": "t0ken-secreto"}
+    client.put("/api/settings/jira", json=good, headers=H)
+    idle = client.get("/api/sync").json()
+    assert idle["running"] is False and idle["phase"] == "idle"
+
+    release = threading.Event()
+    original = jira_module.Jira.worklogs
+
+    def slow_worklogs(self, key, started_after_ms):
+        release.wait(5)
+        return original(self, key, started_after_ms)
+
+    monkeypatch.setattr(jira_module.Jira, "worklogs", slow_worklogs)
+    started = client.post("/api/sync", headers=H).json()
+    assert started["running"] is True
+    assert client.post("/api/sync", headers=H).status_code == 409   # no se pisa una lectura en curso
+    for _ in range(100):
+        working = client.get("/api/sync").json()
+        if working["phase"] == "worklogs":
+            break
+        time.sleep(0.02)
+    assert working["running"] and working["phase"] == "worklogs" and working["total"] >= 1
+    release.set()
+    for _ in range(200):
+        finished = client.get("/api/sync").json()
+        if not finished["running"]:
+            break
+        time.sleep(0.02)
+    assert finished["running"] is False and finished["finished_at"] and finished["error"] == ""
+    assert finished["done"] == finished["total"]
+    assert sync_and_wait(client)["error"] == ""   # el candado se liberó: se puede volver a leer
+
+
+def test_sync_can_be_cancelled_without_changing_saved_hours(client, monkeypatch):
+    client.post("/api/auth/setup", json={"password": "secreta123"}, headers=H)
+    good = {"base_url": "https://x.atlassian.net", "email": "a@b.es", "token": "t0ken-secreto"}
+    client.put("/api/settings/jira", json=good, headers=H)
+    sync_and_wait(client)
+    before = client.get("/api/planning/week").json()["last_sync"]
+
+    reached = threading.Event()
+    release = threading.Event()
+    original = jira_module.Jira.worklogs
+
+    def slow_worklogs(self, key, started_after_ms):
+        reached.set()
+        release.wait(5)
+        return original(self, key, started_after_ms)
+
+    monkeypatch.setattr(jira_module.Jira, "worklogs", slow_worklogs)
+    client.post("/api/sync", headers=H)
+    assert reached.wait(5)
+    assert client.delete("/api/sync", headers=H).status_code == 200
+    release.set()
+    for _ in range(200):
+        status = client.get("/api/sync").json()
+        if not status["running"]:
+            break
+        time.sleep(0.02)
+    assert status["cancelled"] is True and status["error"] == "" and status["message"] == ""
+    assert client.get("/api/planning/week").json()["last_sync"] == before   # no se guardó nada
+    monkeypatch.setattr(jira_module.Jira, "worklogs", original)
+    assert sync_and_wait(client)["cancelled"] is False                      # y se puede volver a leer

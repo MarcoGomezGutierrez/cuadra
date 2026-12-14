@@ -149,3 +149,10 @@ button.cal-day.off.selected { background: var(--kind); color: #fff; box-shadow: 
 @media (max-width: 760px) {
   .layout { grid-template-columns: 1fr; } .sidebar { position: static; height: auto; } .content { padding: 1rem; }
 }
+
+.sync-bar { position: sticky; top: 0; z-index: 5; display: grid; gap: .45rem; margin-bottom: 1rem; padding: .8rem 1rem; background: var(--card); border: 1px solid var(--accent); border-radius: 10px; }
+.sync-cancel { margin-left: auto; }
+.sync-line { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: baseline; }
+.sync-bar .bar.indeterminate .bar-fill { animation: sync-slide 1.2s ease-in-out infinite alternate; }
+.sync-bar .bar-fill { transition: width .1s linear; background: var(--accent); }
+@keyframes sync-slide { from { margin-left: 0; } to { margin-left: 65%; } }

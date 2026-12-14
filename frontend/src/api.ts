@@ -72,3 +72,9 @@ export type CalendarData = {
   days_off: { id: number; day: string; kind: 'holiday' | 'vacation' | 'absence'; name: string; fraction: number; origin: string }[]
   imported?: number
 }
+
+export type SyncPhase = 'idle' | 'connect' | 'search' | 'worklogs' | 'classify' | 'save'
+export type SyncStatus = {
+  running: boolean; phase: SyncPhase; done: number; total: number; current: string; worklogs: number; issues: number
+  elapsed_seconds: number | null; eta_seconds: number | null; finished_at: string | null; message: string; error: string; cancelled: boolean; cancelling: boolean
+}
