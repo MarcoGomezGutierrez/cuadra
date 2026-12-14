@@ -15,11 +15,109 @@ const es = {
   bar: (logged: string, target: string) => `${logged} de ${target}`,
   nav: {
     daily: 'Día a día', management: 'Gestión', settings: 'Ajustes', planning: 'Planificación', reports: 'Informes', projects: 'Proyectos',
-    allocations: 'Asignaciones', history: 'Histórico', config: 'Configuración', tutorial: 'Tutorial', logout: 'Cerrar sesión',
+    allocations: 'Asignaciones', attendance: 'Fichajes', telework: 'Teletrabajo', history: 'Histórico', config: 'Configuración', tutorial: 'Tutorial', logout: 'Cerrar sesión',
   },
   login: {
     enter: 'Introduce tu contraseña', first: 'Primera vez: crea tu contraseña (mínimo 8 caracteres)', password: 'Contraseña',
     repeat: 'Repite la contraseña', mismatch: 'Las contraseñas no coinciden', submit: 'Entrar', create: 'Crear y entrar',
+  },
+  attendance: {
+    title: 'Fichajes',
+    subtitle: 'Sube el PDF mensual «Resumen de tiempo trabajado» de Sesame (puedes elegir varios meses a la vez). Cada mes queda como borrador hasta que lo valides.',
+    upload: 'Subir PDFs', reading: 'Leyendo PDFs…', none: 'Todavía no has cargado ningún mes.',
+    status: { draft: 'Borrador', validated: 'Validado' }, update: 'Actualización de un mes validado',
+    period: (from: string, to: string) => `Del ${from} al ${to}`, generated: (at: string) => `PDF generado el ${at}`,
+    worked: 'Trabajado', theoretical: 'Teórico', of: (h: string) => `de ${h} teóricas`, balance: 'Saldo del periodo', accumulated: 'Saldo acumulado del año',
+    unreliable: (adjusted: string) => `No fiable: el mes sigue abierto. Ajustado: ${adjusted}`,
+    balanceHelp: 'Trabajado menos teórico', accumulatedHelp: 'Saldo del año hasta este mes', workedDays: 'días trabajados', noAbsences: 'Sin vacaciones ni festivos',
+    chips: { vacations: (n: number) => `${n} de vacaciones`, holidays: (n: number) => `${n} festivos`, open: (n: number) => (n === 1 ? '1 abierto' : `${n} abiertos`) },
+    daysTitle: 'Días',
+    openDays: (n: number) => (n === 1 ? '1 día todavía abierto, sin contar' : `${n} días todavía abiertos, sin contar`),
+    workMode: 'Presencial / teletrabajo', onsite: 'Presencial', telework: 'Teletrabajo', possible: 'Posible teletrabajo',
+    discard: 'Descartar', validate: 'Validar', validateAll: (n: number) => `Validar los ${n} meses`,
+    loadedMany: (n: number, replaces: number) => `${n} meses cargados como borrador.` + (replaces ? (replaces === 1 ? ' Uno sustituirá a un mes ya validado cuando lo valides.' : ` ${replaces} sustituirán a meses ya validados cuando los valides.`) : ''),
+    loaded: (month: string, replaces: boolean) => (replaces ? `${month} cargado como borrador; sustituirá al mes validado cuando lo valides.` : `${month} cargado como borrador.`),
+    ignored: (month: string) => `Ya había un borrador más reciente de ${month}: se conserva ese.`,
+    day: 'Día', clock: 'Entrada / salida', mode: 'Modo', split: 'Reparto', noLabel: 'Sin tipo',
+    kinds: { holiday: 'Festivo', vacation: 'Vacaciones', company_day: 'Día de la empresa' }, open: 'Abierto',
+    modes: { onsite: 'Presencial', web: 'Web', other: 'Otro' }, classes: { telework: 'teletrabajo', onsite: 'presencial', unknown: 'sin clasificar' },
+    deleteTitle: (month: string) => `¿Borrar ${month}?`, deleteText: 'Se borra el mes validado y sus días. Podrás volver a cargar el PDF.',
+    guide: {
+      title: 'Cómo descargar el PDF de Sesame', button: 'Cómo descargar el PDF', close: 'Cerrar',
+      intro: 'Es opcional. Sirve para comprobar tus vacaciones y festivos, comparar lo fichado con Jira y controlar el teletrabajo. El PDF se lee en tu ordenador; tu nombre y tu DNI no se guardan.',
+      imageAlt: 'Pantalla Mis fichajes de Sesame con cuatro recuadros numerados: el menú, las flechas del mes, la vista mensual y el icono de descarga',
+      steps: [
+        <>En Sesame entra en <strong>Mis fichajes</strong> (menú de la izquierda).</>,
+        <>Elige el mes con las <strong>flechas</strong>.</>,
+        <>Pon la vista <strong>Mensual</strong>.</>,
+        <>Pulsa el <strong>icono de descarga</strong> de arriba a la derecha y elige el PDF «Resumen de tiempo trabajado».</>,
+        <>En <strong>Fichajes</strong> de Cuadra pulsa <strong>Subir PDFs</strong> y elige uno o varios PDFs. Cada mes queda como borrador.</>,
+        <>Revisa el mes: puedes corregir un día, elegir qué hacer con las diferencias con tu calendario y ver cada semana frente a Jira. Después pulsa <strong>Validar</strong>.</>,
+      ],
+      after: (
+        <>
+          <p>Al validar, los festivos, vacaciones y días de la empresa del PDF pasan al calendario con una cadena azul: están vinculados con Sesame. Si descargas otra vez un mes ya validado, se compara y solo lo cambias si lo validas. También puedes editar un día de un mes validado: te lo pregunta antes.</p>
+          <p>Con los meses validados, la página <Link to="/teletrabajo">Teletrabajo</Link> calcula tu porcentaje en una ventana móvil frente al objetivo (lo defines en <Link to="/configuracion/teletrabajo">Configuración → Teletrabajo</Link>), y Planificación te dice cómo repartir hoy entre presencial y teletrabajo sin pasar de tu jornada.</p>
+        </>
+      ),
+    },
+    startLabel: 'Entrada', endLabel: 'Salida', durationLabel: 'Duración',
+    staleNotice: 'Ese mes ha cambiado desde otra pantalla (se ha vuelto a importar o descartar). Se ha recargado; tus últimos cambios no se han guardado.',
+    emptyMonth: 'Sin cargar', yearLabel: 'Año', yearAskTitle: 'No encuentro el año', yearAskText: (file: string) => `«${file}» no dice de qué año es. Indícalo para poder cargarlo.`, yearConfirm: 'Cargar', yearSkip: 'Omitir', yearSkipped: 'Omitido: faltaba indicar el año.',
+    onsiteTip: (h: string) => `Presencial: ${h} trabajadas en la oficina`, teleworkTip: (h: string, possible: string) => `Teletrabajo: ${h}` + (possible !== '0m' ? ` + ${possible} por confirmar (cuenta como teletrabajo)` : ''), percentTip: (p: number) => `Teletrabajo: ${p} % del tiempo trabajado del mes`,
+    toConfirm: 'Por confirmar', lockedHint: 'Mes validado: pulsa Editar en el día para cambiarlo', clickToSwitch: 'Clic: cambiar entre presencial y teletrabajo', dragHelp: 'Arrastra los extremos de una barra (con Shift, de minuto en minuto), usa las flechas del teclado o escribe la hora exacta. Un clic en la barra cambia su tipo.', unclassified: 'Sin clasificar', manualSplit: 'Reparto manual', clockIns: 'Fichajes', legendHelp: 'Cada fila es un fichaje: cambia su tipo con los botones. La barra de arriba muestra el día frente a la jornada teórica (la línea).', pendingBadge: (n: number) => (n === 1 ? '1 día por confirmar' : `${n} días por confirmar`),
+    pendingTitle: (n: number) => (n === 1 ? '1 día con posible teletrabajo.' : `${n} días con posible teletrabajo.`),
+    pendingHelp: 'Estaban en modo Web sin tipo de fichaje y cuentan como teletrabajo hasta que confirmes si lo fueron.',
+    allPendingTelework: 'Marcar todos como teletrabajo', allPendingOnsite: 'Marcar todos como presencial',
+    allTelework: 'Todo teletrabajo', allOnsite: 'Todo presencial', teleworkTooMuch: 'El teletrabajo no puede superar lo trabajado.',
+    wasPending: 'Este día estaba por confirmar: revisa el reparto. Al guardar queda confirmado.',
+    editValidatedTitle: 'Este mes ya está validado',
+    editValidatedText: 'Vas a editar un fichaje que ya validaste. El cambio se aplica al momento: si cambias el tipo de un día, el calendario se actualiza, y el teletrabajo se recalcula. ¿Seguro que quieres editarlo?',
+    editValidatedConfirm: 'Sí, editar',
+    kindLabel: 'Tipo de día', edited: 'Editado a mano',
+    calendarTitle: 'Diferencias con tu calendario',
+    calendarHelp: (same: number) => `Al validar se aplica lo elegido en cada día. ${same === 1 ? '1 día coincide y queda vinculado' : `${same} días coinciden y quedan vinculados`} con el PDF.`,
+    pdfSays: (kind: string) => `El PDF dice: ${kind}`, calendarHas: (kind: string) => `Tu calendario: ${kind}`,
+    jiraTitle: 'Fichado frente a Jira',
+    jiraHelp: (worked: string, jira: string) => `Fichado ${worked} y en Jira ${jira} este mes. Un día en ámbar tiene horas distintas en cada sitio.`,
+    week: 'Semana del', difference: 'Jira − fichado', noRow: 'sin fila',
+    changesTitle: (n: number) => (n === 1 ? '1 día cambia respecto al mes validado' : `${n} días cambian respecto al mes validado`),
+    missing: (months: string) => `Faltan los PDFs de: ${months}.`,
+    unknownTitle: 'Tipos de fichaje sin clasificar',
+    unknownHelp: 'Sesame llama a estos tipos de otra forma que no reconozco. Dime una vez si cuentan como teletrabajo o como presencial y lo recordaré.',
+    unknownRow: (label: string, n: number) => `«${label}» (${n === 1 ? '1 tramo' : `${n} tramos`})`,
+    asTelework: 'Es teletrabajo', asOnsite: 'Es presencial',
+  },
+  telework: {
+    period: {
+      title: 'Análisis por periodo', help: 'Mira el teletrabajo de una semana, un mes, un trimestre o unas fechas a tu elección. Cuenta solo los meses validados.',
+      modes: { week: 'Semana', month: 'Mes', quarter: 'Trimestre', year: 'Año', custom: 'Personalizado' }, today: 'Hoy', from: 'Desde', to: 'Hasta',
+      quarter: (q: number, y: number) => `T${q} ${y}`, invalid: 'La fecha de fin no puede ser anterior a la de inicio.',
+      empty: 'No hay meses validados en este periodo.', percent: 'Teletrabajo del periodo', targetHint: 'de la fase de ese periodo',
+      daysHint: (days: number, tele: number) => `${days} días trabajados · ${tele} con teletrabajo`,
+      chartTitle: { day: 'Por día', week: 'Por semana', month: 'Por mes' }, views: { hours: 'Horas', percent: 'Porcentaje' }, slice: 'Tramo',
+    },
+    title: 'Teletrabajo', subtitle: 'Porcentaje de tus horas trabajadas en casa, en una ventana móvil alrededor de hoy. Cuenta solo los meses validados.',
+    noData: 'Todavía no hay meses validados que cubran la ventana. Importa y valida tus fichajes para ver el porcentaje.',
+    missing: (months: string) => `Faltan fichajes de: ${months}. Se calcula con lo que hay.`,
+    percent: 'Teletrabajo hasta ayer', range: (confirmed: string, all: string) => `${confirmed} % confirmado · ${all} % con el posible`,
+    target: 'Objetivo', window: (months: number, from: string, to: string) => `Ventana de ${months} meses: del ${from} al ${to}`,
+    limit: 'Límite de la ventana', ofTotal: (total: string) => `de ${total} de la ventana`,
+    used: 'Teletrabajo usado', usedHint: (confirmed: string, possible: string) => `${confirmed} confirmado + ${possible} posible`,
+    leftTitle: 'Te queda', over: 'Te has pasado', remaining: (h: string) => `quedan ${h} de jornada en la ventana`,
+    barTitle: 'Usado frente al límite', farBelow: 'Estás muy por debajo del objetivo de teletrabajo.',
+    possibleNote: 'El posible teletrabajo (modo Web sin tipo de fichaje) cuenta como teletrabajo salvo que edites el día al revisar el mes.',
+    today: 'Hoy', todaySplit: (onsite: string, telework: string) => `${onsite} presencial · ${telework} teletrabajo`, noWorkToday: 'Hoy no es un día laborable.',
+    phases: 'Fases del objetivo', open: 'abierta', months: (n: number) => (n === 1 ? '1 mes' : `${n} meses`), windowTitle: 'Ventana (meses)',
+    defaultPhase: 'No has definido ninguna fase: se usa un 30 % con una ventana de 3 meses. Añade una para cambiarlo.',
+    pendingAlert: (n: number) => (n === 1 ? 'Hay 1 día por confirmar: cuenta como teletrabajo hasta que digas si lo fue.' : `Hay ${n} días por confirmar: cuentan como teletrabajo hasta que digas si lo fueron.`), confirmNow: 'Confirmar en Fichajes',
+    configHint: 'El objetivo, la ventana y los márgenes se cambian en Configuración.', configure: 'Ir a Configuración',
+    phasesHelp: 'Una fase nueva cierra la anterior si seguía abierta. Sin fin, vale hasta que otra la cierre.',
+    thresholds: 'Márgenes', thresholdsHelp: 'Verde hasta el objetivo, ámbar hasta el margen, rojo por encima. El aviso de «muy por debajo» solo salta con objetivos altos.',
+    amberMargin: 'Margen ámbar (puntos)', lowTarget: 'Avisar por debajo si el objetivo supera (%)', lowGap: 'y está por debajo (puntos)',
+    cardTitle: 'Teletrabajo hoy', details: 'Ver detalle', exceeded: (h: string) => `Te has pasado ${h} del límite: hoy, presencial.`,
+    margin: 'Tienes margen de sobra: hoy puedes hacerlo todo en casa.', left: (h: string) => `Te quedan ${h} de teletrabajo en la ventana.`,
+    cardState: (now: string, target: string) => `Ahora llevas un ${now} % (objetivo ${target} %).`,
   },
   sync: {
     title: 'Leyendo Jira',
@@ -38,7 +136,7 @@ const es = {
     week: (from: string, to: string) => `Semana del ${from} al ${to}`,
     previousWeek: 'Semana anterior', nextWeek: 'Semana siguiente', today: 'Hoy',
     reading: 'Leyendo Jira…', reload: '⟳ Recargar desde Jira',
-    start: <>Para empezar, <Link to="/configuracion">conecta Jira</Link> y <Link to="/proyectos">crea tus proyectos</Link>. El <Link to="/tutorial">tutorial</Link> lo explica paso a paso.</>,
+    start: <>Para empezar, <Link to="/configuracion/jira">conecta Jira</Link> y <Link to="/proyectos">crea tus proyectos</Link>. El <Link to="/tutorial">tutorial</Link> lo explica paso a paso.</>,
     lastSync: (at: string) => `Última lectura de Jira: ${at}`, neverSynced: 'Todavía no se han leído horas de Jira.',
     loggedHours: 'Horas imputadas', ofWorkday: (h: string) => `de ${h} de jornada`,
     recommendedProjects: 'Recomendadas a proyectos', thisWeek: 'para esta semana',
@@ -135,7 +233,7 @@ const es = {
   },
   config: {
     title: 'Configuración',
-    tabs: { jira: 'Jira', workday: 'Jornada', days: 'Festivos y vacaciones', planning: 'Planificación', preferences: 'Preferencias', security: 'Seguridad' },
+    tabs: { jira: 'Jira', workday: 'Jornada', days: 'Festivos y vacaciones', planning: 'Planificación', telework: 'Teletrabajo', preferences: 'Preferencias', security: 'Seguridad' },
     jira: {
       title: 'Conexión con Jira', help: 'Solo lectura. El token se guarda cifrado y no vuelve a mostrarse.',
       url: 'URL de Jira', email: 'Email de Atlassian', token: 'API token', keep: 'Guardado · déjalo vacío para conservarlo',
@@ -202,7 +300,7 @@ const es = {
   calendar: {
     title: (year: number) => `Calendario ${year}`, previousYear: 'Año anterior', thisYear: 'Este año', nextYear: 'Año siguiente',
     help: 'Pulsa el primer día y después el último para dar de alta vacaciones, festivos o ausencias. Para un solo día, púlsalo dos veces. Los fines de semana no se cuentan.',
-    kinds: { vacation: 'Vacaciones', holiday: 'Festivo', absence: 'Ausencia' },
+    kinds: { vacation: 'Vacaciones', holiday: 'Festivo', absence: 'Ausencia', compensation: 'Día de la empresa' }, linked: (provider: string) => `Vinculado con ${provider}`, linkedLegend: 'Vinculado con fichajes',
     months: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'],
     weekdays: ['L', 'M', 'X', 'J', 'V', 'S', 'D'],
     days: (n: number) => plural(n, 'día', 'días'),
@@ -221,12 +319,12 @@ const es = {
           <ol>
             <li>Entra en <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noreferrer">tus API tokens de Atlassian</a>.</li>
             <li>Pulsa <strong>Create API token</strong> (sin scopes), ponle de nombre «Cuadra» y elige la caducidad.</li>
-            <li>Copia el token y pégalo en <Link to="/configuracion">Configuración → Jira</Link> junto a tu email.</li>
+            <li>Copia el token y pégalo en <Link to="/configuracion/jira">Configuración → Jira</Link> junto a tu email.</li>
           </ol>
         </section>
         <section className="card">
           <h2>2. Configura tu jornada y tus días libres</h2>
-          <p>Revisa la jornada normal, añade los periodos de 7 horas (julio, agosto, Navidad) y carga festivos y vacaciones.</p>
+          <p>Revisa la jornada normal y los periodos de 7 horas (julio, agosto, Navidad) en <Link to="/configuracion/jornada">Configuración → Jornada</Link>, y carga festivos y vacaciones en <Link to="/configuracion/dias">Configuración → Festivos y vacaciones</Link>.</p>
         </section>
         <section className="card">
           <h2>3. Vincula cada proyecto con el sitio donde imputas</h2>

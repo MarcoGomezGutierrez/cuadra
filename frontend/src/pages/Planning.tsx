@@ -1,10 +1,11 @@
 import { Fragment, useState } from 'react'
-import { api, type Settings, type Week, type WeekProject } from '../api'
+import { api, type Settings, type Telework, type Week, type WeekProject } from '../api'
 import { hm, iso, longDate, parse, shiftDays, shortDate } from '../format'
 import { t } from '../i18n'
 import { Alert, Badge, Bar, Dot, IssueHours, Kpi, OtherHours, Page, useLoad } from '../ui'
 import KpiDetail, { type KpiKey } from '../KpiDetail'
 import { useSync } from '../SyncProvider'
+import TeleworkCard from '../TeleworkCard'
 import WorkdayBalanceCard from '../WorkdayBalanceCard'
 
 function advice(p: WeekProject): string {
@@ -27,6 +28,7 @@ export default function Planning() {
   const sync = useSync()
   const { data, error, reload } = useLoad(() => api<Week>(`/planning/week?day=${day}`), [day, sync.version])
   const settings = useLoad(() => api<Settings>('/settings'), [])
+  const telework = useLoad(() => api<Telework>('/telework'), [])
   const base = settings.data?.jira.base_url ?? ''
 
   const k = data?.kpis
@@ -67,6 +69,8 @@ export default function Planning() {
         {kpi && <KpiDetail kpi={kpi} data={data} />}
 
         {data.workday_balance && <WorkdayBalanceCard data={data.workday_balance} onChange={reload} />}
+
+        {data.is_current && telework.data?.available && <TeleworkCard data={telework.data} />}
 
         {data.is_current && (
           <section className="card">

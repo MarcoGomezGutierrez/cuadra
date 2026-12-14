@@ -1,10 +1,11 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { useBlocker } from 'react-router-dom'
+import { Navigate, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { api, type CalendarData, type Settings } from '../api'
 import { clock, longDate, toMinutes } from '../format'
 import { LANGUAGES, type Language, language, setLanguage, t } from '../i18n'
 import { applyTheme } from '../theme'
 import { Alert, ConfirmDialog, Page, useLoad } from '../ui'
+import TeleworkTab from './TeleworkConfig'
 import YearCalendar from './YearCalendar'
 
 type Notify = (kind: 'error' | 'success', text: string) => void
@@ -190,25 +191,33 @@ function SecurityTab({ notify }: Props) {
   )
 }
 
-const TABS = { jira: JiraTab, workday: WorkdayTab, days: DaysOffTab, planning: PlanningTab, preferences: PreferencesTab, security: SecurityTab } as const
+const TABS = { jira: JiraTab, workday: WorkdayTab, days: DaysOffTab, planning: PlanningTab, telework: TeleworkTab, preferences: PreferencesTab, security: SecurityTab } as const
+
+/** Cada pestaña tiene su dirección (/configuracion/jira…): se puede enlazar y sobrevive a recargar la página. */
+const SLUGS = { jira: 'jira', workday: 'jornada', days: 'dias', planning: 'planificacion', telework: 'teletrabajo', preferences: 'preferencias', security: 'seguridad' } as const
+const tabOf = (slug?: string) => (Object.keys(SLUGS) as (keyof typeof TABS)[]).find((key) => SLUGS[key] === slug)
 
 export default function Config() {
+  const { tab: slug } = useParams()
+  const navigate = useNavigate()
+  const tab = tabOf(slug) ?? 'jira'
   const { data, error, setData } = useLoad(() => api<Settings>('/settings'), [])
-  const [tab, setTab] = useState<keyof typeof TABS>('jira')
   const [message, setMessage] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
   const Current = TABS[tab]
   const [dirty, setDirty] = useState(false)
   const [wantedTab, setWantedTab] = useState<keyof typeof TABS | null>(null)
   // Navegar a otra pantalla con cambios sin guardar pide confirmación.
-  const blocker = useBlocker(dirty)
+  // Cambiar de pestaña tiene su propio aviso: el bloqueo solo salta al salir de Configuración.
+  const blocker = useBlocker(({ nextLocation }) => dirty && !nextLocation.pathname.startsWith('/configuracion'))
   useEffect(() => {
     if (!dirty) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
-  const go = (key: keyof typeof TABS) => { setTab(key); setMessage(null) }
+  const go = (key: keyof typeof TABS) => { setDirty(false); setMessage(null); navigate(`/configuracion/${SLUGS[key]}`) }
   const asking = blocker.state === 'blocked' || wantedTab !== null
+  if (slug && !tabOf(slug)) return <Navigate to="/configuracion" replace />
   return (
     <Page title={t.config.title}>
       <div className="tabs">

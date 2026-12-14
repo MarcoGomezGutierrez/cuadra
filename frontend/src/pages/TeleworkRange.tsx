@@ -1,0 +1,172 @@
+import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { api, type TeleworkRange as Range, type TeleworkBucket } from '../api'
+import { hm, iso, longDate, parse } from '../format'
+import { t } from '../i18n'
+import { Alert, Kpi, useLoad } from '../ui'
+import { monthName } from './AttendanceMonth'
+
+type Mode = 'week' | 'month' | 'quarter' | 'year' | 'custom'
+const MODES: Mode[] = ['week', 'month', 'quarter', 'year', 'custom']
+const tone = { ok: 'ok', warn: 'under', over: 'over' } as const
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
+
+// Rango que cubre un periodo alrededor de una fecha: la semana (lunes a domingo), el mes o el trimestre.
+function rangeOf(mode: Exclude<Mode, 'custom'>, anchor: Date): [Date, Date] {
+  const y = anchor.getFullYear()
+  const m = anchor.getMonth()
+  if (mode === 'week') {
+    const monday = addDays(anchor, -((anchor.getDay() + 6) % 7))
+    return [monday, addDays(monday, 6)]
+  }
+  if (mode === 'month') return [new Date(y, m, 1), new Date(y, m + 1, 0)]
+  if (mode === 'year') return [new Date(y, 0, 1), new Date(y, 11, 31)]
+  const q = Math.floor(m / 3) * 3
+  return [new Date(y, q, 1), new Date(y, q + 3, 0)]
+}
+
+const MONTHS_PER_STEP = { month: 1, quarter: 3, year: 12 }
+const shift = (mode: Exclude<Mode, 'custom'>, anchor: Date, dir: number) =>
+  mode === 'week' ? addDays(anchor, 7 * dir) : new Date(anchor.getFullYear(), anchor.getMonth() + MONTHS_PER_STEP[mode] * dir, 1)
+
+function title(mode: Exclude<Mode, 'custom'>, from: Date, to: Date): string {
+  if (mode === 'month') return monthName(iso(from).slice(0, 7)).replace(/^./, (c) => c.toLocaleUpperCase(t.locale))
+  if (mode === 'year') return String(from.getFullYear())
+  if (mode === 'quarter') return t.telework.period.quarter(Math.floor(from.getMonth() / 3) + 1, from.getFullYear())
+  return `${longDate(iso(from))} – ${longDate(iso(to))}`
+}
+
+function bucketLabel(b: TeleworkBucket, unit: Range['unit']): string {
+  const d = parse(b.start)
+  if (unit === 'day') return String(d.getDate())
+  if (unit === 'week') return d.toLocaleDateString(t.locale, { day: 'numeric', month: 'short' })
+  return d.toLocaleDateString(t.locale, { month: 'short' })
+}
+
+const bucketTitle = (b: TeleworkBucket) =>
+  `${b.start === b.end ? longDate(b.start) : `${longDate(b.start)} – ${longDate(b.end)}`}: ${t.attendance.onsite} ${hm(b.onsite)} · ${t.attendance.telework} ${hm(b.telework)}`
+  + (b.possible_telework ? ` · ${t.attendance.possible} ${hm(b.possible_telework)}` : '') + ` · ${b.percent_used} %`
+
+// Columnas apiladas por tramo: horas (altura según lo trabajado) o porcentaje (todas a la misma altura, con la línea del objetivo).
+function Chart({ r, view }: { r: Range; view: 'hours' | 'percent' }) {
+  const max = Math.max(...r.buckets.map((b) => b.worked), 1)
+  return (
+    <div className={`tchart unit-${r.unit}`} role="img" aria-label={t.telework.period.chartTitle[r.unit]}>
+      {view === 'percent' && <span className="tchart-target" style={{ bottom: `calc(1.4rem + (100% - 1.4rem) * ${(100 - r.target) / 100})` }}><em>{t.telework.target} {r.target} %</em></span>}
+      {r.buckets.map((b) => {
+        const total = view === 'percent' ? Math.max(b.worked, 1) : max
+        const height = (minutes: number) => ({ height: `${(minutes / total) * 100}%` })
+        return (
+          <div key={b.start} className="tcol" title={bucketTitle(b)}>
+            <div className="tbar">
+              <span className="unknown" style={height(b.possible_telework)} />
+              <span className="telework" style={height(b.telework)} />
+              <span className="onsite" style={height(b.onsite)} />
+            </div>
+            <span className="tlabel">{bucketLabel(b, r.unit)}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+export default function TeleworkRange() {
+  const w = t.telework
+  const p = w.period
+  const [params, setParams] = useSearchParams()
+  const [view, setView] = useState<'hours' | 'percent'>('hours')
+  const today = new Date()
+  const mode = (MODES.find((m) => m === params.get('periodo')) ?? 'month') as Mode
+  const anchor = params.get('fecha') ? parse(params.get('fecha')!) : today
+  const customFrom = params.get('desde') ?? iso(new Date(today.getFullYear(), today.getMonth(), 1))
+  const customTo = params.get('hasta') ?? iso(today)
+  const [from, to] = mode === 'custom' ? [parse(customFrom), parse(customTo)] : rangeOf(mode, anchor)
+  const start = iso(from)
+  const end = iso(to)
+  const invalid = to < from
+  const set = (changes: Record<string, string | null>) => {
+    const next = new URLSearchParams(params)
+    for (const [key, value] of Object.entries(changes)) (value === null ? next.delete(key) : next.set(key, value))
+    setParams(next)
+  }
+  const { data, error } = useLoad(async () => (invalid ? null : api<Range>(`/telework/range?start=${start}&end=${end}`)), [start, end])
+
+  return (
+    <section className="card stack">
+      <h2>{p.title}</h2>
+      <p className="muted small">{p.help}</p>
+      <div className="range-controls">
+        <div className="chips" role="tablist">
+          {MODES.map((m) => (
+            <button key={m} type="button" role="tab" aria-selected={m === mode} className={`chip${m === mode ? ' on' : ''}`}
+              onClick={() => set({ periodo: m === 'month' ? null : m, fecha: null, ...(m === 'custom' ? { desde: customFrom, hasta: customTo } : { desde: null, hasta: null }) })}>{p.modes[m]}</button>
+          ))}
+        </div>
+        {mode === 'custom' ? (
+          <div className="row">
+            <label>{p.from}<input type="date" value={customFrom} max={customTo} onChange={(e) => e.target.value && set({ desde: e.target.value })} /></label>
+            <label>{p.to}<input type="date" value={customTo} min={customFrom} onChange={(e) => e.target.value && set({ hasta: e.target.value })} /></label>
+          </div>
+        ) : (
+          <div className="row">
+            <button type="button" aria-label={t.common.previous} onClick={() => set({ fecha: iso(shift(mode, anchor, -1)) })}>←</button>
+            <strong className="range-title">{title(mode, from, to)}</strong>
+            <button type="button" aria-label={t.common.next} onClick={() => set({ fecha: iso(shift(mode, anchor, 1)) })}>→</button>
+            <button type="button" onClick={() => set({ fecha: null })}>{p.today}</button>
+          </div>
+        )}
+      </div>
+      {invalid && <Alert>{p.invalid}</Alert>}
+      <Alert>{error}</Alert>
+      {data && (
+        <>
+          {data.pending_days > 0 && <div className="alert warning" role="status">⚠ {w.pendingAlert(data.pending_days)} <Link to="/fichajes">{w.confirmNow}</Link></div>}
+          {data.missing_months.length > 0 && <Alert kind="info">{w.missing(data.missing_months.map(monthName).join(', '))}</Alert>}
+          {!data.available ? <Alert kind="info">{p.empty}</Alert> : (
+            <>
+              <div className="kpis kpis-5">
+                <Kpi label={p.percent} value={`${data.percent_used.toFixed(1)} %`} tone={tone[data.status]} hint={w.range(data.percent_confirmed.toFixed(1), data.percent_used.toFixed(1))} />
+                <Kpi label={w.target} value={`${data.target} %`} hint={p.targetHint} />
+                <Kpi label={t.attendance.onsite} value={hm(data.onsite)} />
+                <Kpi label={t.attendance.telework} value={hm(data.telework + data.possible_telework)} hint={w.usedHint(hm(data.telework), hm(data.possible_telework))} />
+                <Kpi label={t.attendance.worked} value={hm(data.worked)} hint={p.daysHint(data.days, data.telework_days)} />
+              </div>
+              <div className="row between">
+                <h3>{p.chartTitle[data.unit]}</h3>
+                <div className="chips" role="tablist">
+                  {(['hours', 'percent'] as const).map((v) => (
+                    <button key={v} type="button" role="tab" aria-selected={v === view} className={`chip${v === view ? ' on' : ''}`} onClick={() => setView(v)}>{p.views[v]}</button>
+                  ))}
+                </div>
+              </div>
+              <Chart r={data} view={view} />
+              <div className="split-legend">
+                <span className="split-item"><i className="dot onsite" /> {t.attendance.onsite}</span>
+                <span className="split-item"><i className="dot telework" /> {t.attendance.telework}</span>
+                {data.possible_telework > 0 && <span className="split-item"><i className="dot unknown" /> {t.attendance.possible}</span>}
+              </div>
+              <div className="scroll">
+                <table>
+                  <thead><tr><th>{p.slice}</th><th>{t.attendance.worked}</th><th>{t.attendance.onsite}</th><th>{t.attendance.telework}</th><th>{t.attendance.possible}</th><th>%</th></tr></thead>
+                  <tbody>
+                    {data.buckets.filter((b) => b.worked > 0).map((b) => (
+                      <tr key={b.start}>
+                        <td>{b.start === b.end ? longDate(b.start) : `${longDate(b.start)} – ${longDate(b.end)}`}</td>
+                        <td>{hm(b.worked)}</td><td>{hm(b.onsite)}</td><td>{hm(b.telework)}</td><td>{b.possible_telework ? hm(b.possible_telework) : ''}</td>
+                        <td className={b.percent_used > data.target ? 'tone-under' : ''}>{b.percent_used} %</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr><th>{t.common.total}</th><th>{hm(data.worked)}</th><th>{hm(data.onsite)}</th><th>{hm(data.telework)}</th><th>{data.possible_telework ? hm(data.possible_telework) : ''}</th><th>{data.percent_used} %</th></tr>
+                  </tfoot>
+                </table>
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  )
+}

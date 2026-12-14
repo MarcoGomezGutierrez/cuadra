@@ -16,11 +16,109 @@ const en: Dictionary = {
   bar: (logged, target) => `${logged} of ${target}`,
   nav: {
     daily: 'Daily', management: 'Management', settings: 'Settings', planning: 'Planning', reports: 'Reports', projects: 'Projects',
-    allocations: 'Allocations', history: 'History', config: 'Configuration', tutorial: 'Tutorial', logout: 'Log out',
+    allocations: 'Allocations', attendance: 'Attendance', telework: 'Telework', history: 'History', config: 'Configuration', tutorial: 'Tutorial', logout: 'Log out',
   },
   login: {
     enter: 'Enter your password', first: 'First time: create your password (at least 8 characters)', password: 'Password',
     repeat: 'Repeat the password', mismatch: 'The passwords do not match', submit: 'Log in', create: 'Create and log in',
+  },
+  attendance: {
+    title: 'Attendance',
+    subtitle: 'Upload the monthly "Resumen de tiempo trabajado" PDF from Sesame (you can pick several months at once). Each month stays a draft until you validate it.',
+    upload: 'Upload PDFs', reading: 'Reading PDFs…', none: 'No month has been loaded yet.',
+    status: { draft: 'Draft', validated: 'Validated' }, update: 'Update of a validated month',
+    period: (from: string, to: string) => `From ${from} to ${to}`, generated: (at: string) => `PDF generated on ${at}`,
+    worked: 'Worked', theoretical: 'Expected', of: (h: string) => `of ${h} expected`, balance: 'Period balance', accumulated: 'Accumulated balance of the year',
+    unreliable: (adjusted: string) => `Not reliable: the month is still open. Adjusted: ${adjusted}`,
+    balanceHelp: 'Worked minus theoretical', accumulatedHelp: 'Balance of the year up to this month', workedDays: 'days worked', noAbsences: 'No vacation or holidays',
+    chips: { vacations: (n: number) => `${n} vacation`, holidays: (n: number) => `${n} holidays`, open: (n: number) => `${n} open` },
+    daysTitle: 'Days',
+    openDays: (n: number) => (n === 1 ? '1 day still open, not counted' : `${n} days still open, not counted`),
+    workMode: 'Onsite / telework', onsite: 'Onsite', telework: 'Telework', possible: 'Possible telework',
+    discard: 'Discard', validate: 'Validate', validateAll: (n: number) => `Validate all ${n} months`,
+    loadedMany: (n: number, replaces: number) => `${n} months loaded as drafts.` + (replaces ? (replaces === 1 ? ' One will replace an already validated month when you validate it.' : ` ${replaces} will replace already validated months when you validate them.`) : ''),
+    loaded: (month: string, replaces: boolean) => (replaces ? `${month} loaded as a draft; it will replace the validated month when you validate it.` : `${month} loaded as a draft.`),
+    ignored: (month: string) => `There was already a more recent draft of ${month}: it is kept.`,
+    day: 'Day', clock: 'In / out', mode: 'Mode', split: 'Split', noLabel: 'No type',
+    kinds: { holiday: 'Holiday', vacation: 'Vacation', company_day: 'Company day' }, open: 'Open',
+    modes: { onsite: 'Onsite', web: 'Web', other: 'Other' }, classes: { telework: 'telework', onsite: 'onsite', unknown: 'unclassified' },
+    deleteTitle: (month: string) => `Delete ${month}?`, deleteText: 'The validated month and its days are deleted. You can load the PDF again.',
+    guide: {
+      title: 'How to download the Sesame PDF', button: 'How to download the PDF', close: 'Close',
+      intro: 'This is optional. It checks your vacations and holidays, compares clocked time with Jira and tracks telework. The PDF is read on your computer; your name and ID are not stored.',
+      imageAlt: 'Sesame "Mis fichajes" screen with four numbered boxes: the menu entry, the month arrows, the monthly view and the download icon',
+      steps: [
+        <>In Sesame open <strong>Mis fichajes</strong> (left menu).</>,
+        <>Pick the month with the <strong>arrows</strong>.</>,
+        <>Set the <strong>Mensual</strong> (monthly) view.</>,
+        <>Click the <strong>download icon</strong> at the top right and choose the "Resumen de tiempo trabajado" PDF.</>,
+        <>In Cuadra's <strong>Attendance</strong> click <strong>Upload PDFs</strong> and pick one or several PDFs. Each month stays as a draft.</>,
+        <>Review the month: you can fix a day, choose what to do with the differences from your calendar and compare each week with Jira. Then click <strong>Validate</strong>.</>,
+      ],
+      after: (
+        <>
+          <p>When you validate, the holidays, vacations and company days in the PDF go to the calendar with a blue chain: they are linked to Sesame. If you download an already validated month again, it is compared and only changes if you validate it. You can also edit a day of a validated month: it asks you first.</p>
+          <p>With validated months, the <Link to="/teletrabajo">Telework</Link> page calculates your percentage in a moving window against the target (set in <Link to="/configuracion/teletrabajo">Configuration → Telework</Link>), and Planning tells you how to split today between onsite and telework without going over your workday.</p>
+        </>
+      ),
+    },
+    startLabel: 'In', endLabel: 'Out', durationLabel: 'Duration',
+    staleNotice: 'That month changed from another screen (it was imported again or discarded). It has been reloaded; your last changes were not saved.',
+    emptyMonth: 'Not loaded', yearLabel: 'Year', yearAskTitle: 'I cannot find the year', yearAskText: (file: string) => `“${file}” does not say which year it is. Enter it to load it.`, yearConfirm: 'Load', yearSkip: 'Skip', yearSkipped: 'Skipped: the year was not given.',
+    onsiteTip: (h: string) => `Onsite: ${h} worked at the office`, teleworkTip: (h: string, possible: string) => `Telework: ${h}` + (possible !== '0m' ? ` + ${possible} to confirm (counts as telework)` : ''), percentTip: (p: number) => `Telework: ${p} % of the time worked in the month`,
+    toConfirm: 'To confirm', lockedHint: 'Validated month: press Edit on the day to change it', clickToSwitch: 'Click: switch between onsite and telework', dragHelp: 'Drag the ends of a bar (hold Shift for single minutes), use the arrow keys or type the exact time. Click the bar to change its type.', unclassified: 'Unclassified', manualSplit: 'Manual split', clockIns: 'Clock-ins', legendHelp: 'Each row is a clock-in: change its type with the buttons. The bar on top shows the day against the theoretical working day (the line).', pendingBadge: (n: number) => (n === 1 ? '1 day to confirm' : `${n} days to confirm`),
+    pendingTitle: (n: number) => (n === 1 ? '1 day with possible telework.' : `${n} days with possible telework.`),
+    pendingHelp: 'They were in Web mode with no clock-in type and count as telework until you confirm whether they were.',
+    allPendingTelework: 'Mark all as telework', allPendingOnsite: 'Mark all as onsite',
+    allTelework: 'All telework', allOnsite: 'All onsite', teleworkTooMuch: 'Telework cannot exceed the time worked.',
+    wasPending: 'This day was to confirm: check the split. Saving confirms it.',
+    editValidatedTitle: 'This month is already validated',
+    editValidatedText: 'You are about to edit attendance you already validated. The change applies immediately: if you change the type of a day the calendar is updated, and telework is recalculated. Are you sure you want to edit it?',
+    editValidatedConfirm: 'Yes, edit',
+    kindLabel: 'Type of day', edited: 'Edited by hand',
+    calendarTitle: 'Differences with your calendar',
+    calendarHelp: (same: number) => `When you validate, what you chose for each day is applied. ${same === 1 ? '1 day matches and becomes' : `${same} days match and become`} linked to the PDF.`,
+    pdfSays: (kind: string) => `The PDF says: ${kind}`, calendarHas: (kind: string) => `Your calendar: ${kind}`,
+    jiraTitle: 'Clocked time vs Jira',
+    jiraHelp: (worked: string, jira: string) => `Clocked ${worked} and ${jira} in Jira this month. An amber day has different hours in each.`,
+    week: 'Week of', difference: 'Jira − clocked', noRow: 'no row',
+    changesTitle: (n: number) => (n === 1 ? '1 day changes from the validated month' : `${n} days change from the validated month`),
+    missing: (months: string) => `Missing PDFs for: ${months}.`,
+    unknownTitle: 'Unclassified clock-in types',
+    unknownHelp: 'Sesame names these types in a way I do not recognise. Tell me once whether they count as telework or onsite and I will remember it.',
+    unknownRow: (label: string, n: number) => `"${label}" (${n === 1 ? '1 segment' : `${n} segments`})`,
+    asTelework: 'It is telework', asOnsite: 'It is onsite',
+  },
+  telework: {
+    period: {
+      title: 'Analysis by period', help: 'See telework for a week, a month, a quarter or custom dates. Only validated months count.',
+      modes: { week: 'Week', month: 'Month', quarter: 'Quarter', year: 'Year', custom: 'Custom' }, today: 'Today', from: 'From', to: 'To',
+      quarter: (q: number, y: number) => `Q${q} ${y}`, invalid: 'The end date cannot be before the start date.',
+      empty: 'There are no validated months in this period.', percent: 'Telework in the period', targetHint: 'of the phase of that period',
+      daysHint: (days: number, tele: number) => `${days} days worked · ${tele} with telework`,
+      chartTitle: { day: 'By day', week: 'By week', month: 'By month' }, views: { hours: 'Hours', percent: 'Percentage' }, slice: 'Slice',
+    },
+    title: 'Telework', subtitle: 'Share of your worked hours done from home, in a moving window around today. Only validated months count.',
+    noData: 'No validated months cover the window yet. Import and validate your attendance to see the percentage.',
+    missing: (months: string) => `Attendance is missing for: ${months}. It is calculated with what exists.`,
+    percent: 'Telework until yesterday', range: (confirmed: string, all: string) => `${confirmed}% confirmed · ${all}% with possible`,
+    target: 'Target', window: (months: number, from: string, to: string) => `${months}-month window: ${from} to ${to}`,
+    limit: 'Window limit', ofTotal: (total: string) => `of ${total} in the window`,
+    used: 'Telework used', usedHint: (confirmed: string, possible: string) => `${confirmed} confirmed + ${possible} possible`,
+    leftTitle: 'Left', over: 'Over by', remaining: (h: string) => `${h} of working time left in the window`,
+    barTitle: 'Used vs limit', farBelow: 'You are far below your telework target.',
+    possibleNote: 'Possible telework (Web mode with no clock-in type) counts as telework unless you edit the day when reviewing the month.',
+    today: 'Today', todaySplit: (onsite: string, telework: string) => `${onsite} onsite · ${telework} telework`, noWorkToday: 'Today is not a working day.',
+    phases: 'Target phases', open: 'open', months: (n: number) => (n === 1 ? '1 month' : `${n} months`), windowTitle: 'Window (months)',
+    defaultPhase: 'No phase defined: 30% with a 3-month window is used. Add one to change it.',
+    pendingAlert: (n: number) => (n === 1 ? '1 day to confirm: it counts as telework until you say whether it was.' : `${n} days to confirm: they count as telework until you say whether they were.`), confirmNow: 'Confirm in Attendance',
+    configHint: 'The target, window and margins are changed in Configuration.', configure: 'Go to Configuration',
+    phasesHelp: 'A new phase closes the previous one if it was still open. With no end, it lasts until another closes it.',
+    thresholds: 'Margins', thresholdsHelp: 'Green up to the target, amber up to the margin, red above. The "far below" warning only appears with high targets.',
+    amberMargin: 'Amber margin (points)', lowTarget: 'Warn when below if the target exceeds (%)', lowGap: 'and it is below by (points)',
+    cardTitle: 'Telework today', details: 'See details', exceeded: (h: string) => `You are ${h} over the limit: onsite today.`,
+    margin: 'Plenty of margin: you can do all of today from home.', left: (h: string) => `You have ${h} of telework left in the window.`,
+    cardState: (now: string, target: string) => `You are at ${now}% now (target ${target}%).`,
   },
   sync: {
     title: 'Reading Jira',
@@ -39,7 +137,7 @@ const en: Dictionary = {
     week: (from, to) => `Week from ${from} to ${to}`,
     previousWeek: 'Previous week', nextWeek: 'Next week', today: 'Today',
     reading: 'Reading Jira…', reload: '⟳ Reload from Jira',
-    start: <>To get started, <Link to="/configuracion">connect Jira</Link> and <Link to="/proyectos">create your projects</Link>. The <Link to="/tutorial">tutorial</Link> explains it step by step.</>,
+    start: <>To get started, <Link to="/configuracion/jira">connect Jira</Link> and <Link to="/proyectos">create your projects</Link>. The <Link to="/tutorial">tutorial</Link> explains it step by step.</>,
     lastSync: (at) => `Last read from Jira: ${at}`, neverSynced: 'No hours have been read from Jira yet.',
     loggedHours: 'Hours logged', ofWorkday: (h) => `out of ${h} working time`,
     recommendedProjects: 'Recommended for projects', thisWeek: 'for this week',
@@ -136,7 +234,7 @@ const en: Dictionary = {
   },
   config: {
     title: 'Configuration',
-    tabs: { jira: 'Jira', workday: 'Working time', days: 'Holidays and leave', planning: 'Planning', preferences: 'Preferences', security: 'Security' },
+    tabs: { jira: 'Jira', workday: 'Working time', days: 'Holidays and leave', planning: 'Planning', telework: 'Telework', preferences: 'Preferences', security: 'Security' },
     jira: {
       title: 'Jira connection', help: 'Read only. The token is stored encrypted and never shown again.',
       url: 'Jira URL', email: 'Atlassian email', token: 'API token', keep: 'Saved · leave empty to keep it',
@@ -203,7 +301,7 @@ const en: Dictionary = {
   calendar: {
     title: (year) => `${year} calendar`, previousYear: 'Previous year', thisYear: 'This year', nextYear: 'Next year',
     help: 'Click the first day and then the last one to add holidays, leave or absences. For a single day, click it twice. Weekends are not counted.',
-    kinds: { vacation: 'Annual leave', holiday: 'Public holiday', absence: 'Absence' },
+    kinds: { vacation: 'Annual leave', holiday: 'Public holiday', absence: 'Absence', compensation: 'Company day' }, linked: (provider: string) => `Linked to ${provider}`, linkedLegend: 'Linked to attendance',
     months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
     weekdays: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
     days: (n) => plural(n, 'day', 'days'),
@@ -222,12 +320,12 @@ const en: Dictionary = {
           <ol>
             <li>Open <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noreferrer">your Atlassian API tokens</a>.</li>
             <li>Click <strong>Create API token</strong> (without scopes), name it “Cuadra” and choose the expiry date.</li>
-            <li>Copy the token and paste it in <Link to="/configuracion">Configuration → Jira</Link> together with your email.</li>
+            <li>Copy the token and paste it in <Link to="/configuracion/jira">Configuration → Jira</Link> together with your email.</li>
           </ol>
         </section>
         <section className="card">
           <h2>2. Set your working time and days off</h2>
-          <p>Check the standard week, add the 7-hour periods (July, August, Christmas) and enter holidays and leave.</p>
+          <p>Check the standard week and the 7-hour periods (July, August, Christmas) in <Link to="/configuracion/jornada">Configuration → Working time</Link>, and enter holidays and leave in <Link to="/configuracion/dias">Configuration → Holidays and leave</Link>.</p>
         </section>
         <section className="card">
           <h2>3. Link each project to where you log time</h2>

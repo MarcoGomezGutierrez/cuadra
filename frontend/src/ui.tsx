@@ -24,6 +24,23 @@ export function useLoad<T>(loader: () => Promise<T>, deps: unknown[]) {
 export const Alert = ({ kind = 'error', children }: { kind?: 'error' | 'info' | 'success'; children: ReactNode }) =>
   children ? <div className={`alert ${kind}`} role={kind === 'error' ? 'alert' : 'status'}>{children}</div> : null
 
+// Aviso que se puede cerrar y, si se da una duración, se cierra solo con una barra que cuenta el tiempo.
+export function Dismissible({ kind = 'info', seconds, onClose, children }: { kind?: 'error' | 'info' | 'success'; seconds?: number; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    if (!seconds) return
+    const timer = window.setTimeout(onClose, seconds * 1000)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seconds])
+  return (
+    <div className={`alert ${kind} dismissible`} role={kind === 'error' ? 'alert' : 'status'}>
+      <div className="alert-body">{children}</div>
+      <button type="button" className="alert-close" aria-label={t.common.close} title={t.common.close} onClick={onClose}>×</button>
+      {seconds && <span className="alert-timer" style={{ animationDuration: `${seconds}s` }} />}
+    </div>
+  )
+}
+
 export const Page = ({ title, subtitle, actions, children }: { title: string; subtitle?: string; actions?: ReactNode; children: ReactNode }) => (
   <>
     <header className="page-head">
@@ -52,12 +69,31 @@ export const Kpi = ({ label, value, hint, tone, open, onClick }: KpiProps) => {
 }
 
 /** Diálogo de confirmación: seguir adelante (confirm) o quedarse (cancel, también con Escape). */
-export function ConfirmDialog({ title, text, confirm, cancel, onConfirm, onCancel }: { title: string; text: string; confirm: string; cancel: string; onConfirm: () => void; onCancel: () => void }) {
+/** Cierra con Escape. */
+export function useEscape(onClose: () => void) {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancel() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onCancel])
+  }, [onClose])
+}
+
+/** Ventana con información: se cierra con el botón, con Escape o pulsando fuera. */
+export function Modal({ title, close, onClose, children }: { title: string; close: string; onClose: () => void; children: ReactNode }) {
+  useEscape(onClose)
+  return (
+    <div className="overlay center" role="presentation" onClick={onClose}>
+      <div className="card stack dialog wide" role="dialog" aria-modal="true" aria-labelledby="modal-title" onClick={(e) => e.stopPropagation()}>
+        <h2 id="modal-title">{title}</h2>
+        {children}
+        <div className="row end"><button type="button" className="primary" autoFocus onClick={onClose}>{close}</button></div>
+      </div>
+    </div>
+  )
+}
+
+export function ConfirmDialog({ title, text, confirm, cancel, onConfirm, onCancel }: { title: string; text: string; confirm: string; cancel: string; onConfirm: () => void; onCancel: () => void }) {
+  useEscape(onCancel)
   return (
     <div className="overlay center" role="presentation">
       <div className="card stack dialog" role="alertdialog" aria-modal="true" aria-labelledby="dialog-title">
