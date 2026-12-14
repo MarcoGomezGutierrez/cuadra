@@ -55,7 +55,7 @@ The API is layered: **controllers -> services -> repository -> models**, with sc
 | `schemas/` | Pydantic input validation, one file per domain; messages with `tr(es, en)` | Database access, FastAPI, services |
 | `repository/` | Every query of the database (`<domain>_repository.py`), plain functions that receive the session | `commit()`, business rules, FastAPI |
 | `services/` | Business logic and use cases (`<domain>_service.py`), pure calculation in `engine.py`. Owns the transaction (`db.commit()`), returns dicts or dataclasses | FastAPI or HTTP types, raising `HTTPException` |
-| `integrations/` | Clients and parsers of external systems (Jira, ICS, future time-clock importers) | Database, FastAPI, business rules |
+| `integrations/` | Clients and parsers of external systems (Jira, ICS). One subfolder per family, e.g. `attendance/` with one importer per time-clock provider that returns the common `ParsedMonth` (see `docs/attendance-import.md`) | Database, FastAPI, business rules |
 | `controllers/` | HTTP routes only (`<domain>_controller.py`): validate with a schema, call one service, return its result. `dependencies.py` holds the FastAPI dependencies | Queries, business rules, `commit()` |
 | `middleware/` | Request and response middleware | Routes |
 | `utils/`, `constants/` | Small shared helpers (`tr`, dates, crypto) and shared values | Domain logic |
