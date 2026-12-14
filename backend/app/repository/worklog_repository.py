@@ -1,4 +1,6 @@
-from sqlalchemy import delete, select
+from datetime import date
+
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.models import SyncLog, Worklog
@@ -28,3 +30,9 @@ def last_sync(db: Session) -> SyncLog | None:
 
 def add_sync_log(db: Session, entry: SyncLog) -> None:
     db.add(entry)
+
+
+def minutes_by_day(db: Session, start: date, end: date) -> dict[date, int]:
+    rows = db.execute(select(Worklog.day, func.sum(Worklog.seconds)).where(Worklog.day >= start, Worklog.day <= end)
+                      .group_by(Worklog.day))
+    return {day: int(seconds) // 60 for day, seconds in rows}

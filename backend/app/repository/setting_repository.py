@@ -12,6 +12,9 @@ DEFAULTS: dict[str, dict] = {
     "jira": {"base_url": "https://lisdata.atlassian.net", "email": "", "token": "", "account_id": "", "account_name": ""},
     # Correcciones manuales del balance de jornada: {"2026-03": {"minutes": 250, "note": "..."}}
     "balance": {"adjustments": {}},
+    # Márgenes del teletrabajo: puntos por encima del objetivo antes de ponerse en rojo; el aviso de «muy por debajo»
+    # solo aplica si el objetivo supera low_target_above y el valor está low_gap puntos por debajo.
+    "telework": {"amber_margin": 5, "low_target_above": 50, "low_gap": 15},
     "calendar": {"url": "", "keywords": ["vacaciones", "ausencia", "baja", "permiso", "festivo"]},
 }
 

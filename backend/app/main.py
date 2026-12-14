@@ -27,7 +27,7 @@ app.middleware("http")(require_app_header)
 
 @app.exception_handler(AppError)
 async def app_error_handler(_: Request, exc: AppError):
-    return JSONResponse({"detail": exc.message}, status_code=exc.status_code)
+    return JSONResponse({"detail": exc.message, **({"code": exc.code} if exc.code else {})}, status_code=exc.status_code)
 
 
 for router in routers:

@@ -17,7 +17,19 @@ from app.database.base import Base
 
 Step = Callable[[Connection], None]
 
-MIGRATIONS: dict[int, Step] = {}  # {2: añadir_columna, 3: ...}
+
+
+def _attendance_tables(conn: Connection) -> None:
+    """Esquema 2: tablas de fichajes importados. Solo tablas nuevas, las crea create_all al terminar;
+    el paso existe para subir la versión y que una aplicación anterior se niegue a abrir estos datos."""
+
+
+def _telework_tables(conn: Connection) -> None:
+    """Esquema 3: etiquetas de fichaje clasificadas por el usuario y fases de objetivo de teletrabajo. Solo tablas
+    nuevas, las crea create_all al terminar; el paso sube la versión."""
+
+
+MIGRATIONS: dict[int, Step] = {2: _attendance_tables, 3: _telework_tables}  # {3: añadir_columna, ...}
 KEEP_BACKUPS = 5
 
 

@@ -30,15 +30,54 @@ def test_migration_keeps_data_and_makes_a_backup(tmp_path, monkeypatch):
     migrations.prepare(engine)
     with engine.begin() as conn:
         conn.execute(text("INSERT INTO projects (name, color, active) VALUES ('Aedas', '#0f6fff', 1)"))
-    monkeypatch.setitem(migrations.MIGRATIONS, 2, lambda c: c.exec_driver_sql("ALTER TABLE projects ADD COLUMN note TEXT DEFAULT ''"))
+    old = migrations.latest()
+    monkeypatch.setitem(migrations.MIGRATIONS, old + 1, lambda c: c.exec_driver_sql("ALTER TABLE projects ADD COLUMN note TEXT DEFAULT ''"))
     migrations.prepare(engine)
-    assert version(db) == 2
+    assert version(db) == old + 1
     with sqlite3.connect(db) as conn:
         assert conn.execute("SELECT name, note FROM projects").fetchall() == [("Aedas", "")]
-    backups = list((tmp_path / "backups").glob("cuadra-v1-*.db"))
+    backups = list((tmp_path / "backups").glob(f"cuadra-v{old}-*.db"))
     assert len(backups) == 1
     with sqlite3.connect(backups[0]) as conn:
         assert conn.execute("SELECT name FROM projects").fetchall() == [("Aedas",)]
+
+
+def test_schema_2_adds_the_attendance_tables_and_keeps_the_data(tmp_path):
+    db = tmp_path / "cuadra.db"
+    engine = sqlite_engine(db)
+    migrations.prepare(engine)
+    with engine.begin() as conn:  # una base del esquema 1: sin tablas de fichajes
+        conn.execute(text("INSERT INTO projects (name, color, active) VALUES ('Aedas', '#0f6fff', 1)"))
+        for table in ("attendance_segments", "attendance_days", "attendance_months", "attendance_labels", "telework_phases"):
+            conn.execute(text(f"DROP TABLE {table}"))
+        conn.exec_driver_sql("PRAGMA user_version=1")
+    migrations.prepare(engine)
+    assert version(db) == migrations.latest()
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT name FROM projects").fetchall() == [("Aedas",)]
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    assert {"attendance_months", "attendance_days", "attendance_segments"} <= tables
+    assert len(list((tmp_path / "backups").glob("cuadra-v1-*.db"))) == 1
+
+
+def test_schema_3_adds_the_telework_tables_and_keeps_the_attendance(tmp_path):
+    db = tmp_path / "cuadra.db"
+    engine = sqlite_engine(db)
+    migrations.prepare(engine)
+    with engine.begin() as conn:  # una base del esquema 2: con fichajes y sin teletrabajo
+        conn.execute(text("INSERT INTO attendance_months (provider, month, status, period_start, period_end, theoretical_minutes, "
+                          "worked_minutes, balance_minutes, accumulated_minutes, balance_reliable, open_theoretical_minutes) "
+                          "VALUES ('sesame', '2026-03', 'validated', '2026-03-01', '2026-03-31', 100, 100, 0, 0, 1, 0)"))
+        for table in ("attendance_labels", "telework_phases"):
+            conn.execute(text(f"DROP TABLE {table}"))
+        conn.exec_driver_sql("PRAGMA user_version=2")
+    migrations.prepare(engine)
+    assert version(db) == 3
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT month FROM attendance_months").fetchall() == [("2026-03",)]
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    assert {"attendance_labels", "telework_phases"} <= tables
+    assert len(list((tmp_path / "backups").glob("cuadra-v2-*.db"))) == 1
 
 
 def test_failed_migration_keeps_the_old_version_and_the_backup(tmp_path, monkeypatch):
@@ -49,10 +88,11 @@ def test_failed_migration_keeps_the_old_version_and_the_backup(tmp_path, monkeyp
     def broken(conn):
         raise ValueError("boom")
 
-    monkeypatch.setitem(migrations.MIGRATIONS, 2, broken)
+    old = migrations.latest()
+    monkeypatch.setitem(migrations.MIGRATIONS, old + 1, broken)
     with pytest.raises(RuntimeError, match="a salvo"):
         migrations.prepare(engine)
-    assert version(db) == 1
+    assert version(db) == old
     assert len(list((tmp_path / "backups").glob("*.db"))) == 1
 
 
