@@ -10,6 +10,7 @@ import Planning from './pages/Planning'
 import Projects from './pages/Projects'
 import Reports from './pages/Reports'
 import Tutorial from './pages/Tutorial'
+import { SyncBar, SyncProvider } from './SyncProvider'
 import { applyTheme } from './theme'
 import { Alert } from './ui'
 
@@ -84,6 +85,7 @@ export default function App() {
   if (!auth.logged_in) return <Login configured={auth.configured} onDone={check} onLanguage={choose} />
 
   return (
+    <SyncProvider>
     <div className="layout">
       <aside className="sidebar">
         <div className="brand"><img src="/favicon.svg" alt="" />Cuadra</div>
@@ -99,6 +101,7 @@ export default function App() {
         <button className="ghost" onClick={() => api('/auth/logout', 'POST').then(check)}>{t.nav.logout}</button>
       </aside>
       <main className="content">
+        <SyncBar />
         <Routes>
           <Route path="/" element={<Planning />} />
           <Route path="/informes" element={<Reports />} />
@@ -111,5 +114,6 @@ export default function App() {
         </Routes>
       </main>
     </div>
+    </SyncProvider>
   )
 }

@@ -22,6 +22,18 @@ const en: Dictionary = {
     enter: 'Enter your password', first: 'First time: create your password (at least 8 characters)', password: 'Password',
     repeat: 'Repeat the password', mismatch: 'The passwords do not match', submit: 'Log in', create: 'Create and log in',
   },
+  sync: {
+    title: 'Reading Jira',
+    phases: { idle: '', connect: 'Connecting', search: 'Looking for issues with your hours', worklogs: 'Reading hours', classify: 'Assigning to projects', save: 'Saving' },
+    progress: (done: number, total: number) => `${done} of ${total} issues`,
+    found: (issues: number, worklogs: number) => `${issues} issues · ${worklogs} worklogs so far`,
+    elapsed: (time: string) => `Elapsed ${time}`,
+    remaining: (time: string) => `About ${time} left`,
+    estimating: 'Estimating the time left…',
+    closingIn: (s: number) => `Closing in ${s} s`, paused: 'Paused while the mouse is over it',
+    cancel: 'Cancel', cancelling: 'Cancelling…',
+    cancelled: 'Reading cancelled. The saved hours are unchanged.',
+  },
   planning: {
     title: 'Planning',
     week: (from, to) => `Week from ${from} to ${to}`,

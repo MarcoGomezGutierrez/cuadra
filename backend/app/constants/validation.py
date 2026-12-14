@@ -1,0 +1,5 @@
+"""Valores compartidos por los schemas y los servicios."""
+
+COLOR_PATTERN = r"^#[0-9a-fA-F]{6}$"
+MONTH_PATTERN = r"^\d{4}-(0[1-9]|1[0-2])$"
+ICS_MAX_BYTES = 5_000_000
