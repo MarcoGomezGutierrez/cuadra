@@ -61,7 +61,7 @@ You do need a **Jira Cloud** site (`https://your-site.atlassian.net`); Jira Serv
 
 ```
 cuadra/
-├─ backend/            FastAPI app, schema migrations and tests
+├─ backend/            FastAPI app in layers (controllers, services, repository, models, schemas), migrations and tests
 ├─ frontend/           React app
 ├─ packaging/          build.sh: builds the self-contained bundle of each system
 ├─ scripts/            get.* installers (attached to every release); windows/ and unix/ launchers
@@ -135,7 +135,7 @@ Click *Reload from Jira* after logging or fixing hours.
 
 ## Adding a language
 
-Copy `frontend/src/locales/en.tsx`, translate it and register it in `frontend/src/i18n.ts`; the build fails if a text is missing. Backend messages are in `tr("Spanish", "English")` calls and `backend/app/i18n.py`, which currently supports these two languages.
+Copy `frontend/src/locales/en.tsx`, translate it and register it in `frontend/src/i18n.ts`; the build fails if a text is missing. Backend messages are in `tr("Spanish", "English")` calls and `backend/app/utils/i18n.py`, which currently supports these two languages.
 
 ## Everyday commands
 
@@ -215,7 +215,9 @@ uv run python -m pytest          # or: python -m pytest
 
 **Checking the built web served by the API** (as in an install, without building a bundle): run `npm run build` in `frontend/`, then start the API with `WEB_DIR=../frontend/dist` and a throwaway `DATA_DIR`.
 
-**Changing the data model:** add a numbered step to `MIGRATIONS` in `backend/app/migrations.py` and a test for it; never edit a published step. Users' data is migrated when the app starts.
+**Backend structure:** the API is layered (controllers -> services -> repository -> models). The folder map and the rules for adding code are in [CLAUDE.md](CLAUDE.md#backend-structure); `tests/test_architecture.py` checks the import rules. Lint with `uv run --with ruff ruff check app tests --select E,F,I --ignore E501`.
+
+**Changing the data model:** add a numbered step to `MIGRATIONS` in `backend/app/database/migrations.py` and a test for it; never edit a published step. Users' data is migrated when the app starts.
 
 **Building a bundle** (needs `curl`, `tar`, `zip` and Python 3.13): build the web with `npm run build` in `frontend/`, then run `bash packaging/build.sh linux-x64 dist`. The targets are `windows-x64`, `macos-arm64` and `linux-x64`.
 
