@@ -92,7 +92,7 @@ def extract_text(data: bytes) -> tuple[str, str]:
 
 def find_year(lines: list[str], title: str, hint: int | None) -> int:
     """El año del mes: el del periodo, el de las fechas del documento, el del título del PDF o el que da el usuario."""
-    for pattern, group in ((PERIOD, 3), (PERIOD, 6), (ACCUMULATED, 4), (DAY_ROW, 3)):
+    for pattern, group in ((PERIOD, 3), (PERIOD, 6), (DAY_ROW, 3), (ACCUMULATED, 4)):  # el año del saldo acumulado es el último recurso: puede ser de un año anterior
         for line in lines:
             if (m := pattern.match(line)) and m.group(group):
                 return int(m.group(group))

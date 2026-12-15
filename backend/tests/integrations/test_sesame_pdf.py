@@ -160,3 +160,10 @@ def test_a_pdf_that_runs_out_of_memory_is_rejected_instead_of_crashing(monkeypat
     with pytest.raises(AppError) as error:
         extract_text(pdf(sample_text))
     assert error.value.status_code == 422
+
+
+def test_the_year_of_the_accumulated_balance_is_the_last_resort(sample_text):
+    text = without_years(sample_text).replace("Del 1 de marzo al 10 de marzo", "Del 1 de marzo al 10 de marzo")
+    text = text.replace("desde el 01/01", "desde el 01/12/2025").replace("Lunes 02/03", "Lunes 02/03/2026")
+    month = SesamePdf().parse_text(text)
+    assert month.month == "2026-03" and month.accumulated_since == date(2025, 12, 1)
