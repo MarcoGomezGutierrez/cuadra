@@ -92,7 +92,7 @@ const es = {
     period: {
       title: 'Análisis por periodo', help: 'Mira el teletrabajo de una semana, un mes, un trimestre o unas fechas a tu elección. Cuenta solo los meses validados.',
       modes: { week: 'Semana', month: 'Mes', quarter: 'Trimestre', year: 'Año', custom: 'Personalizado' }, today: 'Hoy', from: 'Desde', to: 'Hasta',
-      quarter: (q: number, y: number) => `T${q} ${y}`, invalid: 'La fecha de fin no puede ser anterior a la de inicio.',
+      quarter: (q: number, y: number) => `T${q} ${y}`, quarterShort: (q: number) => `T${q}`, jump: 'Ir a otro periodo', pickDay: 'Cualquier día de la semana', invalid: 'La fecha de fin no puede ser anterior a la de inicio.',
       empty: 'No hay meses validados en este periodo.', percent: 'Teletrabajo del periodo', targetHint: 'de la fase de ese periodo',
       daysHint: (days: number, tele: number) => `${days} días trabajados · ${tele} con teletrabajo`,
       chartTitle: { day: 'Por día', week: 'Por semana', month: 'Por mes' }, views: { hours: 'Horas', percent: 'Porcentaje' }, slice: 'Tramo',

@@ -93,7 +93,7 @@ const en: Dictionary = {
     period: {
       title: 'Analysis by period', help: 'See telework for a week, a month, a quarter or custom dates. Only validated months count.',
       modes: { week: 'Week', month: 'Month', quarter: 'Quarter', year: 'Year', custom: 'Custom' }, today: 'Today', from: 'From', to: 'To',
-      quarter: (q: number, y: number) => `Q${q} ${y}`, invalid: 'The end date cannot be before the start date.',
+      quarter: (q: number, y: number) => `Q${q} ${y}`, quarterShort: (q: number) => `Q${q}`, jump: 'Jump to another period', pickDay: 'Any day of the week', invalid: 'The end date cannot be before the start date.',
       empty: 'There are no validated months in this period.', percent: 'Telework in the period', targetHint: 'of the phase of that period',
       daysHint: (days: number, tele: number) => `${days} days worked · ${tele} with telework`,
       chartTitle: { day: 'By day', week: 'By week', month: 'By month' }, views: { hours: 'Hours', percent: 'Percentage' }, slice: 'Slice',
