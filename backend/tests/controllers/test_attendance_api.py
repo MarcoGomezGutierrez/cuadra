@@ -408,3 +408,19 @@ def test_a_day_with_hours_but_no_mode_or_clock_ins_is_flagged_without_changing_t
     assert (detail["telework"], detail["onsite"]) == (195, 330 + 390)   # el reparto del mes no se mueve
     fixed = client.patch(f"/api/attendance/months/{month['id']}/days/2026-03-03", json={"kind": "none", "worked": 500, "theoretical": 525, "telework": 500}, headers=H).json()
     assert fixed["unclassified_days"] == 0
+
+
+
+def test_reclassifying_a_label_leaves_the_segments_of_an_edited_day_alone(client, pdf, sample_text):
+    month_id = upload(client, pdf(sample_text)).json()["id"]
+    day = "2026-03-02"
+    client.patch(f"/api/attendance/months/{month_id}/days/{day}", json={"kind": "none", "worked": 525, "theoretical": 525, "telework": 100, "onsite": 425}, headers=H)
+    before = day_of(client, month_id, day)
+    client.put("/api/attendance/labels", json={"label": "Trabajo - Normal", "classification": "telework"}, headers=H)
+    after = day_of(client, month_id, day)
+    assert (after["telework"], after["onsite"], after["segments"]) == (before["telework"], before["onsite"], before["segments"])
+
+
+
+def day_of(client, month_id, day):
+    return next(d for d in client.get(f"/api/attendance/months/{month_id}").json()["day_rows"] if d["day"] == day)

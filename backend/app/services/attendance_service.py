@@ -113,12 +113,10 @@ def classify_label(db: Session, body: LabelIn, provider: str = "sesame") -> dict
     attendance_repository.save_label(db, provider, key, body.classification)
     touched = {}
     for seg in attendance_repository.segments_of_provider(db, provider):
-        if attendance_engine.label_key(seg.label) == key:
+        if attendance_engine.label_key(seg.label) == key and not seg.day.edited:  # un día editado a mano conserva sus tramos y su reparto
             seg.classification = body.classification
             touched[seg.day_id] = seg.day
     for day in touched.values():
-        if day.edited:
-            continue
         apply_segments(day)
     db.commit()
     return labels(db, provider)
