@@ -2,6 +2,7 @@
 from fastapi import Cookie, Depends, Request, Response
 from sqlalchemy.orm import Session
 
+from app.constants.validation import ATTENDANCE_MAX_BYTES
 from app.database.session import get_db
 from app.exceptions import AppError
 from app.models import User
@@ -23,6 +24,11 @@ async def read_limited(request: Request, limit: int) -> bytes:
         if len(body) > limit:
             raise too_big
     return bytes(body)
+
+
+async def pdf_body(request: Request) -> bytes:
+    """Cuerpo de un PDF subido: así la ruta puede ser síncrona y el análisis corre fuera del hilo de eventos."""
+    return await read_limited(request, ATTENDANCE_MAX_BYTES)
 
 
 def start_session(response: Response, user: User) -> None:

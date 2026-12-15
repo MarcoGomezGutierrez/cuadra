@@ -369,7 +369,7 @@ def test_an_open_day_turned_into_a_day_off_stops_counting_as_missing(client, pdf
 
 
 def test_an_oversized_pdf_is_rejected_by_the_header_and_while_streaming(client, monkeypatch):
-    monkeypatch.setattr("app.controllers.attendance_controller.ATTENDANCE_MAX_BYTES", 1000)
+    monkeypatch.setattr("app.controllers.dependencies.ATTENDANCE_MAX_BYTES", 1000)
     assert upload(client, b"%PDF" + b"0" * 2000).status_code == 413
     chunked = client.post("/api/attendance/import", content=iter([b"0" * 600, b"0" * 600]), headers=RAW)
     assert chunked.status_code == 413
