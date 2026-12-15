@@ -377,3 +377,19 @@ button.adj-option.jira { border-left-color: var(--jira); } button.adj-option.ses
 button.adj-option.on { outline: 2px solid var(--accent); outline-offset: -1px; }
 /* El formulario ocupa el ancho de la tabla sin ensancharla */
 .bal-table td[colspan] > .adj { width: 0; min-width: 100%; }
+
+/* Teletrabajo hoy: presencial en verde y teletrabajo en azul, también en el detalle */
+.series.onsite { color: var(--onsite); } .series.telework { color: var(--telework); }
+.tw-hero { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.tw-stat { display: flex; flex-direction: column; gap: .15rem; padding: .8rem 1rem; border: 1px solid var(--line); border-left: 4px solid; border-radius: 12px; }
+.tw-stat > span { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+.tw-stat > strong { font-size: 2rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tw-stat.onsite { border-left-color: var(--onsite); background: color-mix(in srgb, var(--onsite) 10%, transparent); } .tw-stat.onsite > strong { color: var(--onsite); }
+.tw-stat.telework { border-left-color: var(--telework); background: color-mix(in srgb, var(--telework) 10%, transparent); } .tw-stat.telework > strong { color: var(--telework); }
+.tw-stat > small { color: var(--muted); }
+.tw-split { height: 14px; border-radius: 7px; }
+.tw-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .6rem; margin: 0; }
+.tw-facts > div { display: flex; flex-direction: column; gap: .1rem; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: 10px; }
+.tw-facts dt { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+.tw-facts dd { margin: 0; font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tw-facts small { color: var(--muted); }

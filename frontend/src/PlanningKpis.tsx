@@ -67,7 +67,7 @@ export default function PlanningKpis({ data, telework, onOpen }: { data: Week; t
         sub={<span className={k.balance > 0 ? 'tone-under' : 'tone-ok'}>{balanceHint}</span>} />
       {today && (
         <KpiCard title={g.telework} tip={g.teleworkTip} onClick={() => onOpen('telework')}
-          value={today.minutes === 0 ? '—' : <>{hm(today.onsite)} <small>|</small> {hm(today.telework)}</>}
+          value={today.minutes === 0 ? '—' : <><span className="series onsite">{hm(today.onsite)}</span> <small>|</small> <span className="series telework">{hm(today.telework)}</span></>}
           visual={today.minutes === 0 ? undefined : <Split parts={[{ minutes: today.onsite, className: 'onsite', label: g.onsite }, { minutes: today.telework, className: 'telework', label: g.remote }]} />}
           sub={today.minutes === 0 ? g.teleworkOff
             : <span className={telework.exceeded ? 'tone-over' : telework.status === 'ok' ? 'tone-ok' : 'tone-under'}>{telework.exceeded ? g.teleworkOver(hm(-telework.left)) : g.teleworkLeft(hm(Math.max(0, telework.left)))}</span>} />

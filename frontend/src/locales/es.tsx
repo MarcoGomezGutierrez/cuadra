@@ -117,7 +117,7 @@ const es = {
     amberMargin: 'Margen ámbar (puntos)', lowTarget: 'Avisar por debajo si el objetivo supera (%)', lowGap: 'y está por debajo (puntos)',
     cardTitle: 'Teletrabajo hoy', details: 'Ver detalle', exceeded: (h: string) => `Te has pasado ${h} del límite: hoy, presencial.`,
     margin: 'Tienes margen de sobra: hoy puedes hacerlo todo en casa.', left: (h: string) => `Te quedan ${h} de teletrabajo en la ventana.`,
-    cardState: (now: string, target: string) => `Ahora llevas un ${now} % (objetivo ${target} %).`,
+    cardDetail: { today: 'Hoy', ofDay: (p: number) => `${p} % de la jornada`, windowProgress: 'Tu ventana de teletrabajo' },
   },
   sync: {
     title: 'Leyendo Jira',

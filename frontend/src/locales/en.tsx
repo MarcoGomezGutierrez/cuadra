@@ -118,7 +118,7 @@ const en: Dictionary = {
     amberMargin: 'Amber margin (points)', lowTarget: 'Warn when below if the target exceeds (%)', lowGap: 'and it is below by (points)',
     cardTitle: 'Telework today', details: 'See details', exceeded: (h: string) => `You are ${h} over the limit: onsite today.`,
     margin: 'Plenty of margin: you can do all of today from home.', left: (h: string) => `You have ${h} of telework left in the window.`,
-    cardState: (now: string, target: string) => `You are at ${now}% now (target ${target}%).`,
+    cardDetail: { today: 'Today', ofDay: (p) => `${p} % of the day`, windowProgress: 'Your telework window' },
   },
   sync: {
     title: 'Reading Jira',
