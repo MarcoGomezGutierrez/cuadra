@@ -209,16 +209,17 @@ def edit_day(db: Session, month_id: int, day: date, body: DayEdit) -> dict:
         raise AppError(404, tr("Día no encontrado", "Day not found"))
     before = (target.worked_minutes, target.theoretical_minutes)
     was_open = target.open
+    theoretical = target.theoretical_minutes if body.theoretical is None else body.theoretical
     target.kind = body.kind
     if body.kind == "none" and body.segments:
         by_id = {s.id: s for s in target.segments}
         if any(c.id not in by_id for c in body.segments):
             raise AppError(404, tr("Fichaje no encontrado", "Clock-in not found"))
-        target.theoretical_minutes = body.theoretical
+        target.theoretical_minutes = theoretical
         target.worked_minutes += change_segments(target, [(by_id[c.id], c) for c in body.segments])
         apply_segments(target)
     elif body.kind == "none":
-        target.worked_minutes, target.theoretical_minutes = body.worked, body.theoretical
+        target.worked_minutes, target.theoretical_minutes = body.worked, theoretical
         target.telework_minutes, target.onsite_minutes = body.telework, body.onsite
         target.open = target.open and body.worked == 0
         if target.segments and (body.telework, body.onsite, body.possible) != (

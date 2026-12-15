@@ -432,3 +432,12 @@ def test_an_older_pdf_than_the_validated_month_is_flagged(client, pdf, sample_te
 
 def day_of(client, month_id, day):
     return next(d for d in client.get(f"/api/attendance/months/{month_id}").json()["day_rows"] if d["day"] == day)
+
+
+def test_a_day_edit_that_does_not_send_the_theoretical_time_keeps_it(client, pdf, sample_text):
+    month = upload(client, pdf(sample_text)).json()
+    segment = day_of(client, month["id"], "2026-03-02")["segments"][0]
+    detail = client.patch(f"/api/attendance/months/{month['id']}/days/2026-03-02",
+                          json={"kind": "none", "segments": [{"id": segment["id"], "classification": "telework"}]}, headers=H).json()
+    assert next(d for d in detail["day_rows"] if d["day"] == "2026-03-02")["theoretical"] == 525
+    assert detail["theoretical"] == month["theoretical"] and detail["balance"] == month["balance"]
