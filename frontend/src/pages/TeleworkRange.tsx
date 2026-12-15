@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { api, type TeleworkRange as Range, type TeleworkBucket } from '../api'
+import { api, type TeleworkRange as Range, type TeleworkBucket, type TeleworkSegment } from '../api'
 import { hm, iso, longDate, parse } from '../format'
 import { t } from '../i18n'
 import { Alert, Kpi, useEscape, useLoad } from '../ui'
@@ -45,14 +45,13 @@ function bucketLabel(b: TeleworkBucket, unit: Range['unit']): string {
 
 const bucketTitle = (b: TeleworkBucket) =>
   `${b.start === b.end ? longDate(b.start) : `${longDate(b.start)} – ${longDate(b.end)}`}: ${t.attendance.onsite} ${hm(b.onsite)} · ${t.attendance.telework} ${hm(b.telework)}`
-  + (b.possible_telework ? ` · ${t.attendance.possible} ${hm(b.possible_telework)}` : '') + ` · ${b.percent_used} %`
+  + (b.possible_telework ? ` · ${t.attendance.possible} ${hm(b.possible_telework)}` : '') + ` · ${b.percent_used} % (${t.telework.target} ${b.target} %)`
 
 // Columnas apiladas por tramo: horas (altura según lo trabajado) o porcentaje (todas a la misma altura, con la línea del objetivo).
 function Chart({ r, view }: { r: Range; view: 'hours' | 'percent' }) {
   const max = Math.max(...r.buckets.map((b) => b.worked), 1)
   return (
     <div className={`tchart unit-${r.unit}`} role="img" aria-label={t.telework.period.chartTitle[r.unit]}>
-      {view === 'percent' && <span className="tchart-target" style={{ bottom: `calc(1.4rem + (100% - 1.4rem) * ${(100 - r.target) / 100})` }}><em>{t.telework.target} {r.target} %</em></span>}
       {r.buckets.map((b) => {
         const total = view === 'percent' ? Math.max(b.worked, 1) : max
         const height = (minutes: number) => ({ height: `${(minutes / total) * 100}%` })
@@ -62,11 +61,42 @@ function Chart({ r, view }: { r: Range; view: 'hours' | 'percent' }) {
               <span className="unknown" style={height(b.possible_telework)} />
               <span className="telework" style={height(b.telework)} />
               <span className="onsite" style={height(b.onsite)} />
+              {view === 'percent' && b.worked > 0 && <i className="tmark" style={{ bottom: `${b.target}%` }} />}
             </div>
             <span className="tlabel">{bucketLabel(b, r.unit)}</span>
           </div>
         )
       })}
+    </div>
+  )
+}
+
+/** Objetivo por fases: cada tramo del periodo contra la fase que lo cubría, para entender de dónde sale el objetivo. */
+export function Segments({ parts }: { parts: TeleworkSegment[] }) {
+  const p = t.telework.period
+  if (parts.length === 0) return null
+  return (
+    <div className="stack">
+      <h3>{p.segmentsTitle}</h3>
+      <p className="muted small">{p.segmentsHelp}</p>
+      <div className="scroll">
+        <table>
+          <thead><tr><th>{p.segPhase}</th><th>{p.segPeriod}</th><th>{t.attendance.worked}</th><th>{p.segLimit}</th><th>{p.segUsed}</th><th>%</th></tr></thead>
+          <tbody>
+            {parts.map((g) => {
+              const pct = g.worked ? Math.round((g.used / g.worked) * 1000) / 10 : 0
+              return (
+                <tr key={`${g.start}-${g.percent}`}>
+                  <td><strong>{g.percent} %</strong>{g.default && <small className="muted"> · {p.byDefault}</small>}</td>
+                  <td>{longDate(g.start)} – {longDate(g.end)}</td>
+                  <td>{hm(g.worked)}</td><td>{hm(g.limit)}</td><td>{hm(g.used)}</td>
+                  <td className={pct > g.percent ? 'tone-under' : 'tone-ok'}>{pct} %</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }
@@ -182,11 +212,11 @@ export default function TeleworkRange() {
           {!data.available ? <Alert kind="info">{p.empty}</Alert> : (
             <>
               <div className="kpis kpis-5">
-                <Kpi label={p.percent} value={`${data.percent_used.toFixed(1)} %`} tone={tone[data.status]} hint={w.range(data.percent_confirmed.toFixed(1), data.percent_used.toFixed(1))} />
-                <Kpi label={w.target} value={`${data.target} %`} hint={p.targetHint} />
-                <Kpi label={t.attendance.onsite} value={hm(data.onsite)} />
-                <Kpi label={t.attendance.telework} value={hm(data.telework + data.possible_telework)} hint={w.usedHint(hm(data.telework), hm(data.possible_telework))} />
-                <Kpi label={t.attendance.worked} value={hm(data.worked)} hint={p.daysHint(data.days, data.telework_days)} />
+                <Kpi label={p.percent} tip={p.tips.percent} value={`${data.percent_used.toFixed(1)} %`} tone={tone[data.status]} hint={w.range(data.percent_confirmed.toFixed(1), data.percent_used.toFixed(1))} />
+                <Kpi label={w.target} tip={data.varies ? p.tips.targetWeighted : p.tips.target} value={`${data.target} %`} hint={data.varies ? p.targetWeighted : p.targetHint} />
+                <Kpi label={t.attendance.onsite} tip={p.tips.onsite} value={hm(data.onsite)} />
+                <Kpi label={t.attendance.telework} tip={p.tips.telework} value={hm(data.telework + data.possible_telework)} hint={w.usedHint(hm(data.telework), hm(data.possible_telework))} />
+                <Kpi label={t.attendance.worked} tip={p.tips.worked} value={hm(data.worked)} hint={p.daysHint(data.days, data.telework_days)} />
               </div>
               <div className="row between">
                 <h3>{p.chartTitle[data.unit]}</h3>
@@ -201,7 +231,9 @@ export default function TeleworkRange() {
                 <span className="split-item"><i className="dot onsite" /> {t.attendance.onsite}</span>
                 <span className="split-item"><i className="dot telework" /> {t.attendance.telework}</span>
                 {data.possible_telework > 0 && <span className="split-item"><i className="dot unknown" /> {t.attendance.possible}</span>}
+                {view === 'percent' && <span className="split-item"><i className="dash" /> {p.targetMark}</span>}
               </div>
+              <Segments parts={data.segments} />
               <div className="scroll">
                 <table>
                   <thead><tr><th>{p.slice}</th><th>{t.attendance.worked}</th><th>{t.attendance.onsite}</th><th>{t.attendance.telework}</th><th>{t.attendance.possible}</th><th>%</th></tr></thead>
@@ -210,7 +242,7 @@ export default function TeleworkRange() {
                       <tr key={b.start}>
                         <td>{b.start === b.end ? longDate(b.start) : `${longDate(b.start)} – ${longDate(b.end)}`}</td>
                         <td>{hm(b.worked)}</td><td>{hm(b.onsite)}</td><td>{hm(b.telework)}</td><td>{b.possible_telework ? hm(b.possible_telework) : ''}</td>
-                        <td className={b.percent_used > data.target ? 'tone-under' : ''}>{b.percent_used} %</td>
+                        <td className={b.percent_used > b.target ? 'tone-under' : ''} title={`${w.target} ${b.target} %`}>{b.percent_used} %</td>
                       </tr>
                     ))}
                   </tbody>

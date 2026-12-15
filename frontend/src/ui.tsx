@@ -54,11 +54,14 @@ export const Page = ({ title, subtitle, actions, children }: { title: string; su
   </>
 )
 
-type KpiProps = { label: string; value: string; hint?: string; tone?: Status; open?: boolean; onClick?: () => void }
+type KpiProps = { label: string; value: string; hint?: string; tip?: string; tone?: Status; open?: boolean; onClick?: () => void }
 
-export const Kpi = ({ label, value, hint, tone, open, onClick }: KpiProps) => {
+export const Kpi = ({ label, value, hint, tip, tone, open, onClick }: KpiProps) => {
   const body = <>
-    <span className="muted">{label}</span>
+    <span className="kpi-head">
+      <span className="muted">{label}</span>
+      {tip && <span className="pk-info" tabIndex={0} role="img" aria-label={t.planning.kpis.info}>ⓘ<span className="pk-tip" role="tooltip">{tip}</span></span>}
+    </span>
     <strong className={tone ? `tone-${tone}` : ''}>{value}</strong>
     {hint && <small className="muted">{hint}</small>}
   </>

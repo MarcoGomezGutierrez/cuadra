@@ -4,7 +4,7 @@ import { hm, longDate } from '../format'
 import { t } from '../i18n'
 import { Alert, Bar, Kpi, Page, useLoad } from '../ui'
 import { monthName } from './AttendanceMonth'
-import TeleworkRange from './TeleworkRange'
+import TeleworkRange, { Segments } from './TeleworkRange'
 
 const tone = { ok: 'ok', warn: 'under', over: 'over' } as const
 
@@ -23,12 +23,12 @@ export default function Telework() {
           {data.available && (
             <>
               <section className="kpis">
-                <Kpi label={w.percent} value={`${data.percent_used.toFixed(1)} %`} tone={tone[data.status]}
-                  hint={w.range(data.percent_confirmed.toFixed(1), data.percent_used.toFixed(1))} />
-                <Kpi label={w.target} value={`${data.target} %`} hint={w.window(data.window_months, longDate(data.window_start), longDate(data.window_end))} />
-                <Kpi label={w.limit} value={hm(data.limit)} hint={w.ofTotal(hm(data.total))} />
-                <Kpi label={w.used} value={hm(data.used)} hint={w.usedHint(hm(data.telework), hm(data.possible_telework))} />
-                <Kpi label={data.exceeded ? w.over : w.leftTitle} value={hm(Math.abs(data.left))} tone={data.exceeded ? 'over' : 'ok'}
+                <Kpi label={w.percent} tip={w.tips.percent} value={`${data.percent_used.toFixed(1)} %`} tone={tone[data.status]}
+                  hint={data.target_elapsed !== data.target ? w.againstAverage(data.target_elapsed) : w.range(data.percent_confirmed.toFixed(1), data.percent_used.toFixed(1))} />
+                <Kpi label={w.target} tip={w.tips.target} value={`${data.target} %`} hint={w.window(data.window_months, longDate(data.window_start), longDate(data.window_end))} />
+                <Kpi label={w.limit} tip={w.tips.limit} value={hm(data.limit)} hint={w.ofTotal(hm(data.total))} />
+                <Kpi label={w.used} tip={w.tips.used} value={hm(data.used)} hint={w.usedHint(hm(data.telework), hm(data.possible_telework))} />
+                <Kpi label={data.exceeded ? w.over : w.leftTitle} tip={w.tips.left} value={hm(Math.abs(data.left))} tone={data.exceeded ? 'over' : 'ok'}
                   hint={w.remaining(hm(data.remaining))} />
               </section>
               <section className="card stack">
@@ -36,6 +36,7 @@ export default function Telework() {
                 <Bar logged={data.used} target={data.limit} status={data.exceeded ? 'over' : data.status === 'ok' ? 'ok' : 'under'} />
                 {data.far_below && <Alert kind="info">{w.farBelow}</Alert>}
                 <p className="muted small">{w.possibleNote}</p>
+                {data.segments.length > 1 && <Segments parts={data.segments} />}
               </section>
               <section className="card stack">
                 <h2>{w.today}</h2>

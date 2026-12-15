@@ -122,17 +122,19 @@ export type TeleworkPhase = { id: number; start_date: string; end_date: string |
 export type Telework = {
   available: boolean; pending_days: number; default_phase: boolean; phases: TeleworkPhase[]; missing_months: string[]
   thresholds: { amber_margin: number; low_target_above: number; low_gap: number }
-  window_start: string; window_end: string; target: number; window_months: number
+  window_start: string; window_end: string; target: number; target_elapsed: number; window_months: number; segments: TeleworkSegment[]
   worked: number; telework: number; possible_telework: number; remaining: number; total: number; limit: number; used: number; left: number
   percent_confirmed: number; percent_used: number; status: 'ok' | 'warn' | 'over'; far_below: boolean; exceeded: boolean
   today: { minutes: number; telework: number; onsite: number; margin: boolean }
 }
+export type TeleworkSegment = { percent: number; start: string; end: string; default: boolean; worked: number; limit: number; used: number }
 export type TeleworkBucket = {
+  target: number
   start: string; end: string; worked: number; telework: number; possible_telework: number; onsite: number
   percent_confirmed: number; percent_used: number; days: number; telework_days: number
 }
 export type TeleworkRange = TeleworkBucket & {
   available: boolean; missing_months: string[]; pending_days: number; unit: 'day' | 'week' | 'month'
-  target: number; status: 'ok' | 'warn' | 'over'; far_below: boolean; buckets: TeleworkBucket[]
+  status: 'ok' | 'warn' | 'over'; far_below: boolean; buckets: TeleworkBucket[]; segments: TeleworkSegment[]; varies: boolean
 }
 export type AttendanceLabels = { unknown: { label: string; segments: number }[]; known: { label: string; classification: 'telework' | 'onsite' }[] }
