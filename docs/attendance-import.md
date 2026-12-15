@@ -203,10 +203,16 @@ Holidays, vacations and company days off imported from the provider show a **lin
   previous/next arrows and a "Today" button. The choice lives in the query string (`?periodo=week|quarter|custom&fecha=...`,
   `desde`/`hasta` for custom dates), so a reload keeps it.
 - `GET /api/telework/range?start=&end=` sums only validated months. It returns the totals (worked, onsite, telework, possible
-  telework, percentages, days worked / with telework), the status against the target of the phase active at the end date, and
-  the buckets to chart: per day up to 35 days, per week up to 190 days, per month beyond that. The range is limited to about
-  three years. Possible telework counts as telework, like everywhere else.
-- The chart shows hours or percentage per bucket (the percentage view draws the target line); the table below gives the detail.
+  telework, percentages, days worked / with telework), the status against the **weighted target**, and the buckets to chart:
+  per day up to 35 days, per week up to 190 days, per month beyond that. The range is limited to about three years.
+  Possible telework counts as telework, like everywhere else.
+- Weighted target: each worked day is measured against the phase in force that day, so the target of a period is the average of
+  its phases weighted by the hours worked in each. Days with no phase use the company default (30 %) and are flagged. The
+  response lists the consecutive `segments` (phase, days, worked, allowed, used) and each bucket carries its own target.
+- The moving window of today follows the same idea: past days count against the phase of their time, what is left of the
+  window against today's phase (`target_elapsed` is the average used for the past).
+- The chart shows hours or percentage per bucket (the percentage view marks the target of each bucket's phase); the table below gives the detail and a second table breaks the target down by phase.
+- Phases can be edited (`PUT /api/telework/phases/{id}`), listed chronologically; editing never moves the other phases and an overlap is rejected.
 
 ## Order of work
 
