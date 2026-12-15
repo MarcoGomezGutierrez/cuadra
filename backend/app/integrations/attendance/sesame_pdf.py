@@ -16,6 +16,10 @@ from app.exceptions import AppError
 from app.integrations.attendance.base import ParsedDay, ParsedMonth, ParsedSegment
 from app.utils.i18n import tr
 
+# Topes para que un PDF corrupto o malicioso no sature la memoria: pypdf ya limita cada flujo descomprimido; esto limita el conjunto.
+MAX_PDF_PAGES = 40
+MAX_PDF_TEXT_CHARS = 2_000_000
+
 MONTHS = {"enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6, "julio": 7, "agosto": 8,
           "septiembre": 9, "setiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12}
 MODES = {"biométrico": "onsite", "biometrico": "onsite", "web": "web"}
@@ -71,9 +75,19 @@ def extract_text(data: bytes) -> tuple[str, str]:
     """Texto del PDF y el título de sus propiedades (puede venir vacío)."""
     try:
         reader = PdfReader(BytesIO(data))
-        return "\n".join(page.extract_text() or "" for page in reader.pages), str((reader.metadata.title if reader.metadata else "") or "")
+        if len(reader.pages) > MAX_PDF_PAGES:
+            raise invalid()
+        texts, size = [], 0
+        for page in reader.pages:  # se corta en cuanto el texto acumulado pasa el tope, sin extraer el resto
+            texts.append(page.extract_text() or "")
+            size += len(texts[-1])
+            if size > MAX_PDF_TEXT_CHARS:
+                raise invalid()
+        return "\n".join(texts), str((reader.metadata.title if reader.metadata else "") or "")
     except (PyPdfError, ValueError, KeyError, OSError):
         raise invalid() from None
+    except MemoryError:  # un PDF que pide más memoria de la que hay se rechaza en vez de tumbar la aplicación
+        raise AppError(422, tr("Este PDF necesita demasiada memoria para leerse.", "This PDF needs too much memory to be read.")) from None
 
 
 def find_year(lines: list[str], title: str, hint: int | None) -> int:

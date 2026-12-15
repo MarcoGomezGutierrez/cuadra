@@ -82,7 +82,7 @@ def test_invalid_files_are_refused_with_a_clear_message(client, pdf):
     english = upload(client, b"no soy un pdf", headers={**RAW, "x-lang": "en"})
     assert english.json()["detail"] == "This is not a valid Sesame PDF."
     assert upload(client, b"x", provider="otro").status_code == 422
-    assert upload(client, b"x" * (5 * 1024 * 1024 + 1)).status_code == 413
+    assert upload(client, b"x" * (25 * 1024 * 1024 + 1)).status_code == 413
     assert client.get("/api/attendance/months").json() == []
 
 
@@ -367,3 +367,9 @@ def test_an_open_day_turned_into_a_day_off_stops_counting_as_missing(client, pdf
     assert off["open_days"] == 0 and off["balance_reliable"]
     assert off["accumulated_adjusted"] == off["accumulated"] == 70 + 525
 
+
+def test_an_oversized_pdf_is_rejected_by_the_header_and_while_streaming(client, monkeypatch):
+    monkeypatch.setattr("app.controllers.attendance_controller.ATTENDANCE_MAX_BYTES", 1000)
+    assert upload(client, b"%PDF" + b"0" * 2000).status_code == 413
+    chunked = client.post("/api/attendance/import", content=iter([b"0" * 600, b"0" * 600]), headers=RAW)
+    assert chunked.status_code == 413

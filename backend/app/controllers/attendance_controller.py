@@ -3,7 +3,8 @@ from datetime import date
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
-from app.controllers.dependencies import current_user
+from app.constants.validation import ATTENDANCE_MAX_BYTES
+from app.controllers.dependencies import current_user, read_limited
 from app.database.session import get_db
 from app.schemas.attendance import DayEdit, LabelIn, ResolveIn, SegmentIn, ValidateIn
 from app.services import attendance_service
@@ -19,7 +20,7 @@ def list_months(db: Session = Depends(get_db)):
 @router.post("/import")
 async def import_pdf(request: Request, provider: str = "sesame", year: int | None = Query(default=None, ge=2000, le=2100), db: Session = Depends(get_db)):
     """Un PDF por llamada, como cuerpo de la petición (sin dependencia de formularios multipart)."""
-    return attendance_service.import_pdf(db, provider, await request.body(), year)
+    return attendance_service.import_pdf(db, provider, await read_limited(request, ATTENDANCE_MAX_BYTES), year)
 
 
 @router.get("/months/{month_id}")

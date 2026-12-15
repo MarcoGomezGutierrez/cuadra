@@ -131,3 +131,32 @@ def test_the_year_is_found_in_the_document_before_asking(sample_text):
 def test_the_year_can_come_from_the_title_of_the_pdf(sample_text):
     assert SesamePdf().parse_text(without_years(sample_text), title="Resumen de tiempo trabajado - marzo 2023").month == "2023-03"
     assert SesamePdf().parse_text(sample_text, year=1999).month == "2026-03"  # lo que dice el PDF manda sobre lo que se indique
+
+
+
+def test_a_pdf_with_too_many_pages_or_too_much_text_is_rejected(monkeypatch, pdf, sample_text):
+    from app.integrations.attendance import sesame_pdf
+
+    data = pdf(sample_text)
+    assert extract_text(data)[0]
+    monkeypatch.setattr(sesame_pdf, "MAX_PDF_PAGES", 0)
+    with pytest.raises(AppError) as pages:
+        extract_text(data)
+    assert pages.value.status_code == 422
+    monkeypatch.setattr(sesame_pdf, "MAX_PDF_PAGES", 40)
+    monkeypatch.setattr(sesame_pdf, "MAX_PDF_TEXT_CHARS", 50)
+    with pytest.raises(AppError) as text:
+        extract_text(data)
+    assert text.value.status_code == 422
+
+
+def test_a_pdf_that_runs_out_of_memory_is_rejected_instead_of_crashing(monkeypatch, pdf, sample_text):
+    from app.integrations.attendance import sesame_pdf
+
+    def exhausted(*_):
+        raise MemoryError
+
+    monkeypatch.setattr(sesame_pdf, "PdfReader", exhausted)
+    with pytest.raises(AppError) as error:
+        extract_text(pdf(sample_text))
+    assert error.value.status_code == 422
