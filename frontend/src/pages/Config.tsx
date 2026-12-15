@@ -134,7 +134,11 @@ function DaysOffTab({ settings, onChange, notify }: Props) {
   )
 }
 
-function PlanningTab({ settings, onChange, notify }: Props) {
+function PlanningTab(props: Props) {
+  return <><RecommendationsForm {...props} /><SesameCheckForm {...props} /></>
+}
+
+function RecommendationsForm({ settings, onChange, notify }: Props) {
   const [form, setForm] = useState(settings.planning)
   const field = (key: keyof Settings['planning'], label: string, help: string, max: number) => (
     <label>{label}<input type="number" min={0} max={max} value={form[key]} onChange={(e) => setForm({ ...form, [key]: Number(e.target.value) })} /><small className="muted">{help}</small></label>
@@ -145,6 +149,25 @@ function PlanningTab({ settings, onChange, notify }: Props) {
       {field('max_shift_pct', t.config.planning.shift, t.config.planning.shiftHelp, 100)}
       {field('max_extra_minutes', t.config.planning.overtime, t.config.planning.overtimeHelp, 1200)}
       {field('under_pct', t.config.planning.under, t.config.planning.underHelp, 100)}
+      <button className="primary">{t.common.save}</button>
+    </form>
+  )
+}
+
+function SesameCheckForm({ settings, onChange, notify }: Props) {
+  const c = t.config.sesameCheck
+  const [form, setForm] = useState(settings.sesame_check)
+  return (
+    <form className="card stack" onSubmit={(e) => { e.preventDefault(); void attempt(notify, async () => onChange(await api<Settings>('/settings/sesame-check', 'PUT', form))) }}>
+      <h2>{c.title}</h2>
+      <label>{c.threshold}
+        <input type="number" min={0} max={240} value={form.threshold_minutes} onChange={(e) => setForm({ ...form, threshold_minutes: Number(e.target.value) })} />
+        <small className="muted">{c.thresholdHelp}</small>
+      </label>
+      <label>{c.clockwork}
+        <input type="url" placeholder="https://" value={form.clockwork_url} onChange={(e) => setForm({ ...form, clockwork_url: e.target.value })} />
+        <small className="muted">{c.clockworkHelp}</small>
+      </label>
       <button className="primary">{t.common.save}</button>
     </form>
   )

@@ -2,11 +2,12 @@ import { Fragment, useState } from 'react'
 import { api, type Settings, type Telework, type Week, type WeekProject } from '../api'
 import { hm, iso, longDate, parse, shiftDays, shortDate } from '../format'
 import { t } from '../i18n'
-import { Alert, Badge, Bar, Dot, IssueHours, Kpi, OtherHours, Page, useLoad } from '../ui'
-import KpiDetail, { type KpiKey } from '../KpiDetail'
+import { Alert, Badge, Bar, Dot, IssueHours, Modal, OtherHours, Page, useLoad } from '../ui'
+import BalanceDialog from '../BalanceDialog'
+import KpiDetail, { detailTitle } from '../KpiDetail'
+import PlanningKpis, { type PlanningKpi } from '../PlanningKpis'
 import { useSync } from '../SyncProvider'
 import TeleworkCard from '../TeleworkCard'
-import WorkdayBalanceCard from '../WorkdayBalanceCard'
 
 function advice(p: WeekProject): string {
   const behind = p.debt > 0
@@ -24,7 +25,7 @@ function advice(p: WeekProject): string {
 export default function Planning() {
   const [day, setDay] = useState(iso(new Date()))
   const [open, setOpen] = useState<number | null>(null)
-  const [kpi, setKpi] = useState<KpiKey | null>(null)
+  const [kpi, setKpi] = useState<PlanningKpi | null>(null)
   const sync = useSync()
   const { data, error, reload } = useLoad(() => api<Week>(`/planning/week?day=${day}`), [day, sync.version])
   const settings = useLoad(() => api<Settings>('/settings'), [])
@@ -53,24 +54,7 @@ export default function Planning() {
           {data.last_sync ? t.planning.lastSync(new Date(data.last_sync.at).toLocaleString(t.locale)) : t.planning.neverSynced}
           {data.last_sync && !data.last_sync.ok && <span className="tone-over"> · {data.last_sync.message}</span>}
         </p>
-        <section className="kpis">
-          {([
-            ['logged', t.planning.loggedHours, hm(k.logged), t.planning.ofWorkday(hm(k.capacity)), undefined],
-            ['recommended', t.planning.recommendedProjects, hm(k.recommended), t.planning.thisWeek, undefined],
-            ['toLog', t.planning.toLog, hm(k.remaining), t.planning.untilWeekEnd, undefined],
-            ['late', t.planning.late, hm(k.missing_elapsed), t.planning.pastDays, k.missing_elapsed > 0 ? 'under' : 'ok'],
-            ['internal', t.common.internal, hm(k.other), t.planning.outsideProjects, undefined],
-            ['balance', t.planning.balance, hm(Math.abs(k.balance)), k.balance > 0 ? t.planning.missing : t.planning.extra, k.balance < 0 ? 'over' : 'ok'],
-          ] as const).map(([key, label, value, hint, tone]) => (
-            <Kpi key={key} label={label} value={value} hint={hint} tone={tone} open={kpi === key}
-              onClick={() => setKpi(kpi === key ? null : key)} />
-          ))}
-        </section>
-        {kpi && <KpiDetail kpi={kpi} data={data} base={base} />}
-
-        {data.workday_balance && <WorkdayBalanceCard data={data.workday_balance} onChange={reload} />}
-
-        {data.is_current && telework.data?.available && <TeleworkCard data={telework.data} />}
+        <PlanningKpis data={data} telework={data.is_current && telework.data?.available ? telework.data : undefined} onOpen={setKpi} />
 
         {data.is_current && (
           <section className="card">
@@ -79,8 +63,8 @@ export default function Planning() {
             <div className="today">
               {todayRows.map((p) => (
                 <div key={p.id}>
-                  <Dot color={p.color} /><strong>{p.name}</strong>
-                  <span className="big">{hm(p.today)}</span>
+                  <div className="today-head"><span><Dot color={p.color} /><strong>{p.name}</strong></span><span className="big">{hm(p.today)}</span></div>
+                  <span className="today-track" aria-hidden="true"><span style={{ width: `${p.today > 0 ? Math.min(100, (p.logged_today / p.today) * 100) : 100}%`, background: p.color }} /></span>
                   <small className="muted">{t.planning.todayDetail(hm(p.logged_today), hm(Math.max(0, p.today - p.logged_today)))}</small>
                 </div>
               ))}
@@ -135,6 +119,15 @@ export default function Planning() {
             <OtherHours items={data.other} base={base} empty={t.planning.nothing} />
           </section>
         </div>
+        {(kpi === 'week' || kpi === 'split' || kpi === 'allocation') && (
+          <Modal title={detailTitle(kpi)} close={t.common.close} onClose={() => setKpi(null)}><KpiDetail kpi={kpi} data={data} base={base} /></Modal>
+        )}
+        {kpi === 'telework' && telework.data && (
+          <Modal title={t.telework.cardTitle} close={t.common.close} onClose={() => setKpi(null)}><TeleworkCard data={telework.data} /></Modal>
+        )}
+        {kpi === 'balance' && data.workday_balance && (
+          <BalanceDialog data={data.workday_balance} onChange={reload} onClose={() => setKpi(null)} />
+        )}
       </>}
     </Page>
   )

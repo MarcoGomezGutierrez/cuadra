@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import type { Issue, Other, Status } from './api'
 import { hm } from './format'
 import { language, t } from './i18n'
@@ -81,12 +81,14 @@ export function useEscape(onClose: () => void) {
 /** Ventana con información: se cierra con el botón, con Escape o pulsando fuera. */
 export function Modal({ title, close, onClose, children }: { title: string; close: string; onClose: () => void; children: ReactNode }) {
   useEscape(onClose)
+  const closeButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => closeButton.current?.focus({ preventScroll: true }), [])  // sin saltar al final de una ventana larga
   return (
     <div className="overlay center" role="presentation" onClick={onClose}>
       <div className="card stack dialog wide" role="dialog" aria-modal="true" aria-labelledby="modal-title" onClick={(e) => e.stopPropagation()}>
         <h2 id="modal-title">{title}</h2>
         {children}
-        <div className="row end"><button type="button" className="primary" autoFocus onClick={onClose}>{close}</button></div>
+        <div className="row end"><button type="button" className="primary" ref={closeButton} onClick={onClose}>{close}</button></div>
       </div>
     </div>
   )

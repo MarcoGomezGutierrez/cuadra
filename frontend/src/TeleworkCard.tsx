@@ -8,11 +8,8 @@ export default function TeleworkCard({ data }: { data: Telework }) {
   const w = t.telework
   const today = data.today
   return (
-    <section className="card stack">
-      <div className="between">
-        <h2>{w.cardTitle}</h2>
-        <Link to="/teletrabajo">{w.details}</Link>
-      </div>
+    <div className="stack">
+      <p><Link to="/teletrabajo">{w.details}</Link></p>
       {today.minutes === 0
         ? <p className="muted">{w.noWorkToday}</p>
         : <p><span className="big">{w.todaySplit(hm(today.onsite), hm(today.telework))}</span></p>}
@@ -21,6 +18,6 @@ export default function TeleworkCard({ data }: { data: Telework }) {
       </p>
       {data.pending_days > 0 && <p className="small tone-under">⚠ {w.pendingAlert(data.pending_days)} <Link to="/fichajes">{w.confirmNow}</Link></p>}
       <p className="muted small">{w.cardState(data.percent_used.toFixed(0), data.target.toFixed(0))}</p>
-    </section>
+    </div>
   )
 }

@@ -47,6 +47,12 @@ export type WorkdayBalance = {
   since: string; until: string; capacity: number; logged: number; balance: number; adjustment: number
   months: { month: string; capacity: number; logged: number; difference: number; adjustment: number; note: string; balance: number }[]
   days_left: number; next_week: boolean; per_day: number | null
+  sesame: SesameCheck | null
+}
+export type SesameCheck = {
+  sesame: number; jira: number; adjustment: number; balance: number; threshold: number; clockwork_url: string
+  months: { month: string; sesame: number; jira: number; difference: number; adjustment: number; note: string; balance: number }[]
+  mismatches: { date: string; sesame: number; jira: number; difference: number }[]
 }
 export type Week = {
   start: string; end: string; today: string; is_current: boolean
@@ -74,6 +80,7 @@ export type Settings = {
   preferences: { theme: 'light' | 'dark'; accent: string; sidebar: string; language: '' | 'es' | 'en' }
   jira: { base_url: string; email: string; has_token: boolean; account_name: string }
   calendar: { has_url: boolean; keywords: string[] }
+  sesame_check: { threshold_minutes: number; clockwork_url: string }
 }
 export type CalendarData = {
   periods: { id: number; name: string; start_date: string; end_date: string; minutes_per_day: number }[]
