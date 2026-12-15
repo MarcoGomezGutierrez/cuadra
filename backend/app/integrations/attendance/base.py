@@ -8,7 +8,6 @@ from datetime import date, datetime, time
 from typing import Protocol
 
 MODES = ("onsite", "web", "other")
-DAY_KINDS = ("none", "holiday", "vacation", "company_day")
 
 
 @dataclass

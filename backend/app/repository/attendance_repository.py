@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -53,10 +53,6 @@ def save_label(db: Session, provider: str, label: str, classification: str) -> N
     else:
         db.add(AttendanceLabel(provider=provider, label=label, classification=classification))
     db.flush()
-
-
-def delete_label(db: Session, provider: str, label: str) -> None:
-    db.execute(delete(AttendanceLabel).where(AttendanceLabel.provider == provider, AttendanceLabel.label == label))
 
 
 def segments_of_provider(db: Session, provider: str) -> list[AttendanceSegment]:
