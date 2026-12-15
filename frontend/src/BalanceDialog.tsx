@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react'
+import { Link } from 'react-router-dom'
 import type { WorkdayBalance } from './api'
 import AdjustmentForm, { type AdjustmentOption, signed } from './AdjustmentForm'
 import { hm, longDate, parse } from './format'
@@ -60,8 +61,12 @@ export default function BalanceDialog({ data, onChange, onClose }: { data: Workd
     <button type="button" className="mini" onClick={() => setEditing({ month, series })} aria-label={w.adjustMonth(name)}>{w.adjust}</button>
   )
 
+  const clockworkHint = sesame && !sesame.clockwork_url && sesame.mismatches.length > 0
+    ? <p className="muted small foot-hint">{t.sesameCheck.clockworkHint} <Link to="/configuracion/planificacion">{t.sesameCheck.configure}</Link></p>
+    : undefined
+
   return (
-    <Modal title={b.title} close={t.common.close} onClose={onClose}>
+    <Modal title={b.title} close={t.common.close} onClose={onClose} extra={clockworkHint}>
       <div className="bal-summary">
         <section className="bal-block jira">
           <h3><i className="dot jira" />{b.jiraTitle}</h3>

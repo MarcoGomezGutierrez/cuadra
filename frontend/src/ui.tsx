@@ -96,7 +96,8 @@ export function useEscape(onClose: () => void) {
 }
 
 /** Ventana con información: se cierra con el botón, con Escape o pulsando fuera. */
-export function Modal({ title, close, onClose, children }: { title: string; close: string; onClose: () => void; children: ReactNode }) {
+/** extra: acciones secundarias del pie, a la izquierda y a la altura del botón de cerrar. */
+export function Modal({ title, close, onClose, extra, children }: { title: string; close: string; onClose: () => void; extra?: ReactNode; children: ReactNode }) {
   useEscape(onClose)
   const closeButton = useRef<HTMLButtonElement>(null)
   useEffect(() => closeButton.current?.focus({ preventScroll: true }), [])  // sin saltar al final de una ventana larga
@@ -105,7 +106,10 @@ export function Modal({ title, close, onClose, children }: { title: string; clos
       <div className="card stack dialog wide" role="dialog" aria-modal="true" aria-labelledby="modal-title" onClick={(e) => e.stopPropagation()}>
         <h2 id="modal-title">{title}</h2>
         {children}
-        <div className="row end"><button type="button" className="primary" ref={closeButton} onClick={onClose}>{close}</button></div>
+        <div className={`row ${extra ? 'between' : 'end'}`}>
+          {extra}
+          <button type="button" className="primary" ref={closeButton} onClick={onClose}>{close}</button>
+        </div>
       </div>
     </div>
   )

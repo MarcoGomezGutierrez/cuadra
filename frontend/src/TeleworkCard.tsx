@@ -51,7 +51,6 @@ export default function TeleworkCard({ data }: { data: Telework }) {
       </dl>
       {data.far_below && <p className="small tone-under">{w.farBelow}</p>}
       {data.pending_days > 0 && <p className="small tone-under">⚠ {w.pendingAlert(data.pending_days)} <Link to="/fichajes">{w.confirmNow}</Link></p>}
-      <p><Link to="/teletrabajo">{w.details}</Link></p>
     </div>
   )
 }

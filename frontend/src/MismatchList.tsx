@@ -38,9 +38,6 @@ export default function MismatchList({ data }: { data: SesameCheck }) {
         </div>
       )}
       {data.mismatches.length > SHOWN && <button type="button" onClick={() => setAll(!all)}>{all ? s.fewer : s.all(data.mismatches.length)}</button>}
-      {!data.clockwork_url && data.mismatches.length > 0 && (
-        <p className="muted small">{s.clockworkHint} <Link to="/configuracion/planificacion">{s.configure}</Link></p>
-      )}
     </div>
   )
 }

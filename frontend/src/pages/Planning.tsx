@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api, type Settings, type Telework, type Week, type WeekProject } from '../api'
 import { hm, iso, longDate, parse, shiftDays, shortDate } from '../format'
 import { t } from '../i18n'
@@ -23,6 +24,7 @@ function advice(p: WeekProject): string {
 }
 
 export default function Planning() {
+  const navigate = useNavigate()
   const [day, setDay] = useState(iso(new Date()))
   const [open, setOpen] = useState<number | null>(null)
   const [kpi, setKpi] = useState<PlanningKpi | null>(null)
@@ -63,7 +65,7 @@ export default function Planning() {
             <div className="today">
               {todayRows.map((p) => (
                 <div key={p.id}>
-                  <div className="today-head"><span><Dot color={p.color} /><strong>{p.name}</strong></span><span className="big">{hm(p.today)}</span></div>
+                  <div className="today-head"><span className="today-name"><Dot color={p.color} /><strong>{p.name}</strong></span><span className="big">{hm(p.today)}</span></div>
                   <span className="today-track" aria-hidden="true"><span style={{ width: `${p.today > 0 ? Math.min(100, (p.logged_today / p.today) * 100) : 100}%`, background: p.color }} /></span>
                   <small className="muted">{t.planning.todayDetail(hm(p.logged_today), hm(Math.max(0, p.today - p.logged_today)))}</small>
                 </div>
@@ -123,7 +125,8 @@ export default function Planning() {
           <Modal title={detailTitle(kpi)} close={t.common.close} onClose={() => setKpi(null)}><KpiDetail kpi={kpi} data={data} base={base} /></Modal>
         )}
         {kpi === 'telework' && telework.data && (
-          <Modal title={t.telework.cardTitle} close={t.common.close} onClose={() => setKpi(null)}><TeleworkCard data={telework.data} /></Modal>
+          <Modal title={t.telework.cardTitle} close={t.common.close} onClose={() => setKpi(null)}
+            extra={<button type="button" onClick={() => navigate('/teletrabajo')}>{t.telework.details}</button>}><TeleworkCard data={telework.data} /></Modal>
         )}
         {kpi === 'balance' && data.workday_balance && (
           <BalanceDialog data={data.workday_balance} onChange={reload} onClose={() => setKpi(null)} />
