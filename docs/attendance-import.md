@@ -222,3 +222,15 @@ Holidays, vacations and company days off imported from the provider show a **lin
 
 `develop` is the integration branch and `main` is only updated when a version is published, with one pull request
 from `develop` (the `pr-source` check enforces it) and then the `v*` tag. See rule H in CLAUDE.md.
+
+## Jira versus Sesame (planning screen)
+- Next to the workday balance there is a second, independent card: validated Sesame days against the hours logged in Jira.
+  The workday balance keeps comparing Jira with the theoretical day; this one compares Jira with what was really clocked.
+  Each has its own monthly adjustments (`balance` and `sesame_check` settings), so they never mix.
+- The difference is Jira minus Sesame (negative = hours still to log in Jira). Only days of validated months count, up to
+  yesterday, and a day that is still open counts for nothing. Days without work (holidays, vacations) count as 0 in Sesame,
+  so Jira hours logged on them show up as a mismatch.
+- A day is a mismatch when the difference exceeds `threshold_minutes` (6 by default, configurable in Settings > Planning).
+  Each mismatch links to that month in Attendance and, if the user set one, to their Clockwork timesheet. Clockwork links
+  cannot filter by day, and the link is personal, so it lives only in the user's database, never in the repository.
+- Pure calculation: `services/sesame_check_engine.py`; the adjustment form is shared by both cards (`AdjustmentForm.tsx`).
