@@ -12,6 +12,9 @@ DEFAULTS: dict[str, dict] = {
     "jira": {"base_url": "https://lisdata.atlassian.net", "email": "", "token": "", "account_id": "", "account_name": ""},
     # Correcciones manuales del balance de jornada: {"2026-03": {"minutes": 250, "note": "..."}}
     "balance": {"adjustments": {}},
+    # Comparación Jira-Sesame: minutos de diferencia a partir de los cuales un día es un desajuste, enlace opcional a
+    # la hoja de tiempos de Clockwork (propio de cada usuario) y correcciones manuales por mes, como en "balance".
+    "sesame_check": {"threshold_minutes": 6, "clockwork_url": "", "adjustments": {}},
     # Márgenes del teletrabajo: puntos por encima del objetivo antes de ponerse en rojo; el aviso de «muy por debajo»
     # solo aplica si el objetivo supera low_target_above y el valor está low_gap puntos por debajo.
     "telework": {"amber_margin": 5, "low_target_above": 50, "low_gap": 15},

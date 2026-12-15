@@ -7,9 +7,14 @@ from sqlalchemy.orm import Session
 
 from app.exceptions import AppError
 from app.models import Project
-from app.repository import calendar_repository, project_repository, worklog_repository
+from app.repository import (
+    attendance_repository,
+    calendar_repository,
+    project_repository,
+    worklog_repository,
+)
 from app.repository import setting_repository as settings
-from app.services import engine
+from app.services import engine, sesame_check_engine
 from app.utils.i18n import tr
 
 
@@ -65,6 +70,23 @@ class Snapshot:
     def issues(self, start: date, end: date, project_id: int | None) -> list[dict]:
         return self.tally(w for w in self.worklogs if w.project_id == project_id and start <= w.day <= end)
 
+    def sesame_check(self, per_day: dict[date, float], since: date, until: date) -> dict | None:
+        """Jira frente a los fichajes validados de Sesame, día a día. None si no hay ningún mes validado en el rango."""
+        sesame: dict[date, int] = {}
+        for month in attendance_repository.list_months(self.db):
+            if month.status != "validated":
+                continue
+            worked = {d.day: d for d in month.days}
+            for day in engine.days(max(month.period_start, since), min(month.period_end, until)):
+                row = worked.get(day)
+                if row is None or not row.open:  # un día sin cerrar no tiene un total fiable
+                    sesame[day] = row.worked_minutes if row is not None and row.kind == "none" else 0
+        if not sesame:
+            return None
+        cfg = settings.read(self.db, "sesame_check")
+        return {**sesame_check_engine.compare(sesame, per_day, cfg["adjustments"], cfg["threshold_minutes"]),
+                "clockwork_url": cfg["clockwork_url"]}
+
     def workday_balance(self, today: date) -> dict | None:
         """Horas imputadas (todas, también las internas) frente a la jornada, del 1 de enero hasta ayer.
 
@@ -108,6 +130,7 @@ class Snapshot:
             "balance": round(running), "adjustment": adjusted, "months": months,
             "days_left": len(remaining), "next_week": next_week,
             "per_day": round(-running / len(remaining)) if remaining else None,
+            "sesame": self.sesame_check(per_day, since, until),
         }
 
     def week(self, ref: date, today: date) -> dict:

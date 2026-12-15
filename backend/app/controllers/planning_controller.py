@@ -30,6 +30,13 @@ def put_balance_adjustment(body: BalanceAdjustment, month: str = Path(pattern=MO
     return {"ok": True}
 
 
+@router.put("/planning/sesame-adjustments/{month}")
+def put_sesame_adjustment(body: BalanceAdjustment, month: str = Path(pattern=MONTH_PATTERN),
+                          db: Session = Depends(get_db)):
+    settings_service.save_balance_adjustment(db, month, body, key="sesame_check")
+    return {"ok": True}
+
+
 @router.post("/sync")
 def start_sync(db: Session = Depends(get_db)):
     return sync_service.start(db, dates.today())

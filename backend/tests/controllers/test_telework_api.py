@@ -100,3 +100,14 @@ def test_a_month_fully_in_telework_is_100_percent_even_if_the_pdf_total_has_a_ro
         db.commit()
     r = client.get("/api/telework/range?start=2026-03-01&end=2026-03-31").json()
     assert r["percent_used"] == 100.0 and r["onsite"] == 0
+
+
+def test_the_jira_sesame_check_has_its_own_threshold_link_and_adjustments(client):
+    check = client.get("/api/settings").json()["sesame_check"]
+    assert check == {"threshold_minutes": 6, "clockwork_url": ""}
+    r = client.put("/api/settings/sesame-check", json={"threshold_minutes": 10, "clockwork_url": "ftp://x"}, headers=H)
+    assert r.status_code == 422
+    ok = client.put("/api/settings/sesame-check", json={"threshold_minutes": 10, "clockwork_url": " https://example.test/clock "}, headers=H)
+    assert ok.json()["sesame_check"] == {"threshold_minutes": 10, "clockwork_url": "https://example.test/clock"}
+    assert client.put("/api/planning/sesame-adjustments/2026-03", json={"minutes": 30, "note": "x"}, headers=H).status_code == 200
+    assert client.get("/api/settings").json()["sesame_check"]["threshold_minutes"] == 10
