@@ -96,8 +96,9 @@ export default function Attendance() {
         else {
           loaded.push(r.month)
           if (r.replaces_validated) replaced += 1
-          done.push({ file: file.name, kind: r.ignored ? 'info' : 'success',
-            text: r.ignored ? t.attendance.ignored(monthName(r.month)) : t.attendance.loaded(monthName(r.month), r.replaces_validated === true) })
+          const attention = r.ignored || r.older_than_validated // lo que necesita que lo mires no se cierra solo
+          done.push({ file: file.name, kind: attention ? 'info' : 'success',
+            text: r.ignored ? t.attendance.ignored(monthName(r.month)) : r.older_than_validated ? t.attendance.olderThanValidated(monthName(r.month)) : t.attendance.loaded(monthName(r.month), r.replaces_validated === true) })
         }
       } catch (e) {
         done.push({ file: file.name, kind: 'error', text: (e as Error).message })

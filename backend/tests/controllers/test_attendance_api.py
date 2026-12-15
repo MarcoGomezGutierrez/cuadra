@@ -410,7 +410,6 @@ def test_a_day_with_hours_but_no_mode_or_clock_ins_is_flagged_without_changing_t
     assert fixed["unclassified_days"] == 0
 
 
-
 def test_reclassifying_a_label_leaves_the_segments_of_an_edited_day_alone(client, pdf, sample_text):
     month_id = upload(client, pdf(sample_text)).json()["id"]
     day = "2026-03-02"
@@ -420,6 +419,15 @@ def test_reclassifying_a_label_leaves_the_segments_of_an_edited_day_alone(client
     after = day_of(client, month_id, day)
     assert (after["telework"], after["onsite"], after["segments"]) == (before["telework"], before["onsite"], before["segments"])
 
+
+def test_an_older_pdf_than_the_validated_month_is_flagged(client, pdf, sample_text):
+    month_id = upload(client, pdf(sample_text)).json()["id"]
+    client.post(f"/api/attendance/months/{month_id}/validate", headers=H)
+    newer = upload(client, pdf(sample_text)).json()
+    assert newer["replaces_validated"] and not newer["older_than_validated"]   # misma generación: no es anterior
+    client.delete(f"/api/attendance/months/{newer['id']}", headers=H)
+    older = upload(client, pdf(sample_text.replace("10/03/2026 a las 08:00", "01/03/2026 a las 08:00"))).json()
+    assert older["replaces_validated"] and older["older_than_validated"]
 
 
 def day_of(client, month_id, day):

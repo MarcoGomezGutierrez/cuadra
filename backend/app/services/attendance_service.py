@@ -135,8 +135,9 @@ def import_pdf(db: Session, provider: str, data: bytes, year: int | None = None)
     row = build_month(parsed, known_labels(db, provider))
     attendance_repository.add_month(db, row)
     db.commit()
-    return {**summary(row), "ignored": False,
-            "replaces_validated": attendance_repository.find_month(db, provider, parsed.month, "validated") is not None}
+    validated = attendance_repository.find_month(db, provider, parsed.month, "validated")
+    older = bool(validated and validated.generated_at and parsed.generated_at and validated.generated_at > parsed.generated_at)
+    return {**summary(row), "ignored": False, "replaces_validated": validated is not None, "older_than_validated": older}
 
 
 def list_months(db: Session) -> list[dict]:

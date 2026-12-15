@@ -101,7 +101,7 @@ export type AttendanceMonth = {
   days: number; open_days: number; holidays: number; vacations: number; company_days: number
   telework: number; onsite: number; possible_telework: number; pending_days: number; unclassified_days: number
 }
-export type AttendanceImport = AttendanceMonth & { ignored: boolean; replaces_validated?: boolean }
+export type AttendanceImport = AttendanceMonth & { ignored: boolean; replaces_validated?: boolean; older_than_validated?: boolean }
 export type AttendanceSegment = { id: number; label: string; start: string | null; end: string | null; minutes: number; mode: string; classification: 'telework' | 'onsite' | 'unknown' }
 export type AttendanceDay = {
   day: string; kind: 'none' | 'holiday' | 'vacation' | 'company_day'; worked: number; theoretical: number; first_in: string | null

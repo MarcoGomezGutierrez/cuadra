@@ -36,6 +36,7 @@ const es = {
     workMode: 'Presencial / teletrabajo', onsite: 'Presencial', telework: 'Teletrabajo', possible: 'Posible teletrabajo',
     discard: 'Descartar', validate: 'Validar', validateAll: (n: number) => `Validar los ${n} meses`,
     loadedMany: (n: number, replaces: number) => `${n} meses cargados como borrador.` + (replaces ? (replaces === 1 ? ' Uno sustituirá a un mes ya validado cuando lo valides.' : ` ${replaces} sustituirán a meses ya validados cuando los valides.`) : ''),
+    olderThanValidated: (month: string) => `${month} cargado como borrador, pero este PDF es anterior al mes que ya validaste. Si lo validas, sustituirá datos más recientes: comprueba que es el archivo correcto.`,
     loaded: (month: string, replaces: boolean) => (replaces ? `${month} cargado como borrador; sustituirá al mes validado cuando lo valides.` : `${month} cargado como borrador.`),
     ignored: (month: string) => `Ya había un borrador más reciente de ${month}: se conserva ese.`,
     day: 'Día', clock: 'Entrada / salida', mode: 'Modo', split: 'Reparto', noLabel: 'Sin tipo',

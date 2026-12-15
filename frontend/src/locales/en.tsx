@@ -37,6 +37,7 @@ const en: Dictionary = {
     workMode: 'Onsite / telework', onsite: 'Onsite', telework: 'Telework', possible: 'Possible telework',
     discard: 'Discard', validate: 'Validate', validateAll: (n: number) => `Validate all ${n} months`,
     loadedMany: (n: number, replaces: number) => `${n} months loaded as drafts.` + (replaces ? (replaces === 1 ? ' One will replace an already validated month when you validate it.' : ` ${replaces} will replace already validated months when you validate them.`) : ''),
+    olderThanValidated: (month: string) => `${month} loaded as a draft, but this PDF is older than the month you already validated. Validating it will replace more recent data: check it is the right file.`,
     loaded: (month: string, replaces: boolean) => (replaces ? `${month} loaded as a draft; it will replace the validated month when you validate it.` : `${month} loaded as a draft.`),
     ignored: (month: string) => `There was already a more recent draft of ${month}: it is kept.`,
     day: 'Day', clock: 'In / out', mode: 'Mode', split: 'Split', noLabel: 'No type',
