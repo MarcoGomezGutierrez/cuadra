@@ -140,7 +140,7 @@ const en: Dictionary = {
     defaultPhase: 'No phase defined: 30% with a 3-month window is used. Add one to change it.',
     pendingAlert: (n: number) => (n === 1 ? '1 day to confirm: it counts as telework until you say whether it was.' : `${n} days to confirm: they count as telework until you say whether they were.`), confirmNow: 'Confirm in Attendance',
     configHint: 'The target, window and margins are changed in Configuration.', configure: 'Go to Configuration',
-    phasesHelp: 'A new phase closes the previous one if it was still open. With no end, it lasts until another closes it.',
+    phasesHelp: 'A new phase with no end closes the previous one if it was still open. With no end, it lasts until another closes it. A phase with an end cannot sit inside an open one: first give the open one an end with Edit.',
     thresholds: 'Margins', thresholdsHelp: 'Green up to the target, amber up to the margin, red above. The "far below" warning only appears with high targets.',
     amberMargin: 'Amber margin (points)', lowTarget: 'Warn when below if the target exceeds (%)', lowGap: 'and it is below by (points)',
     addPhase: 'Add phase',

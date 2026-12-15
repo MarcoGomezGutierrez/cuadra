@@ -139,7 +139,7 @@ const es = {
     defaultPhase: 'No has definido ninguna fase: se usa un 30 % con una ventana de 3 meses. Añade una para cambiarlo.',
     pendingAlert: (n: number) => (n === 1 ? 'Hay 1 día por confirmar: cuenta como teletrabajo hasta que digas si lo fue.' : `Hay ${n} días por confirmar: cuentan como teletrabajo hasta que digas si lo fueron.`), confirmNow: 'Confirmar en Fichajes',
     configHint: 'El objetivo, la ventana y los márgenes se cambian en Configuración.', configure: 'Ir a Configuración',
-    phasesHelp: 'Una fase nueva cierra la anterior si seguía abierta. Sin fin, vale hasta que otra la cierre.',
+    phasesHelp: 'Una fase nueva sin fin cierra la anterior si seguía abierta. Sin fin, vale hasta que otra la cierre. Una fase con fin no puede quedar dentro de una abierta: acota antes la abierta con Editar.',
     thresholds: 'Márgenes', thresholdsHelp: 'Verde hasta el objetivo, ámbar hasta el margen, rojo por encima. El aviso de «muy por debajo» solo salta con objetivos altos.',
     amberMargin: 'Margen ámbar (puntos)', lowTarget: 'Avisar por debajo si el objetivo supera (%)', lowGap: 'y está por debajo (puntos)',
     addPhase: 'Añadir fase',

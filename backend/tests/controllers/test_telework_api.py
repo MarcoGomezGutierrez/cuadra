@@ -132,3 +132,18 @@ def test_a_phase_can_be_edited_but_not_into_another_one(client):
     assert client.put("/api/telework/phases/999", json=phase("2026-01-01"), headers=H).status_code == 404
     same = client.put(f"/api/telework/phases/{second['id']}", json=phase("2026-05-14", "2026-06-30", 70, 2), headers=H)
     assert same.status_code == 200   # no choca consigo misma
+
+
+def test_a_bounded_phase_inside_an_open_one_is_refused_and_leaves_everything_as_it_was(client):
+    first = client.post("/api/telework/phases", json=phase("2026-01-01"), headers=H).json()["phases"][0]
+    refused = client.post("/api/telework/phases", json=phase("2026-06-01", "2026-06-30", 80), headers=H)
+    assert refused.status_code == 409 and refused.json()["code"] == "phase_inside_open"
+    assert "01/01/2026" in refused.json()["detail"]
+    state = client.get("/api/telework").json()
+    assert [(p["start_date"], p["end_date"]) for p in state["phases"]] == [("2026-01-01", None)]   # la abierta no se ha cortado
+    # el camino que se indica: acotar la abierta y añadir después la nueva y la siguiente
+    client.put(f"/api/telework/phases/{first['id']}", json=phase("2026-01-01", "2026-05-31"), headers=H)
+    assert client.post("/api/telework/phases", json=phase("2026-06-01", "2026-06-30", 80), headers=H).status_code == 200
+    final = client.post("/api/telework/phases", json=phase("2026-07-01"), headers=H).json()
+    assert [(p["start_date"], p["end_date"], p["percent"]) for p in final["phases"]] == [
+        ("2026-01-01", "2026-05-31", 30), ("2026-06-01", "2026-06-30", 80), ("2026-07-01", None, 30)]

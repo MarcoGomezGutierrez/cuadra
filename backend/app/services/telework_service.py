@@ -82,6 +82,12 @@ def _ensure_no_overlap(rows: list[TeleworkPhase], body: PhaseIn, closing: list[T
 def add_phase(db: Session, body: PhaseIn) -> dict:
     rows = telework_repository.list_phases(db)
     closing = [p for p in rows if p.end_date is None and p.start_date < body.start_date]
+    if closing and body.end_date:  # cerrar la abierta dejaría sin fase todo lo que viene después de la nueva
+        raise AppError(409, tr(
+            f"Esta fase caería dentro de la fase abierta que empieza el {closing[0].start_date.strftime('%d/%m/%Y')}. "
+            "Ponle antes una fecha de fin a esa fase (Editar) y añade esta y la siguiente.",
+            f"This phase would fall inside the open phase that starts on {closing[0].start_date.isoformat()}. "
+            "Give that phase an end date first (Edit) and then add this one and the next."), code="phase_inside_open")
     _ensure_no_overlap(rows, body, closing)
     for p in closing:  # abrir una fase cierra la anterior, que seguía abierta
         p.end_date = body.start_date - timedelta(days=1)
