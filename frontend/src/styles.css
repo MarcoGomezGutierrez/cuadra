@@ -415,3 +415,16 @@ input.short { width: 5.5rem; }
 .today .today-head .big { line-height: 1.3; }
 .today > div > small { margin-top: auto; }
 .foot-hint { margin: 0; max-width: 46rem; }
+/* Indicadores de Informes: cuatro tarjetas informativas (sin detalle al pulsar) */
+.pk-grid.pk-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1000px) { .pk-grid.pk-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .pk-grid.pk-4 { grid-template-columns: 1fr; } }
+.pk.static { cursor: default; } .pk.static:hover { border-color: var(--line); }
+.series.project { color: var(--accent); } .series.internal { color: var(--muted); }
+.pk-sub .badge { margin-right: .25rem; }
+/* Colores de las partes de las barras partidas: lo hecho, lo pendiente, el exceso y los estados */
+.pk-split .logged, .dot.logged { background: var(--accent); }
+.pk-split .pending, .dot.pending { background: color-mix(in srgb, var(--muted) 40%, var(--line)); }
+.pk-split .excess, .dot.excess { background: var(--over); }
+.pk-split .st-ok, .dot.st-ok { background: var(--ok); } .pk-split .st-over, .dot.st-over { background: var(--over); }
+.pk-split .st-under, .dot.st-under { background: var(--under); } .pk-split .st-none, .dot.st-none { background: var(--none); }

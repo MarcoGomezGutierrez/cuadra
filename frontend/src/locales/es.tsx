@@ -8,7 +8,7 @@ const es = {
   common: {
     save: 'Guardar', saved: 'Guardado.', cancel: 'Cancelar', close: 'Cerrar', add: 'Añadir', remove: 'Quitar', edit: 'Editar', delete: 'Borrar',
     loading: 'Cargando…', from: 'Desde', to: 'Hasta', project: 'Proyecto', total: 'Total', previous: 'Anterior', next: 'Siguiente',
-    assigned: 'Asignado', logged: 'Imputado', status: 'Estado', realVsAssigned: 'Real vs. asignado', language: 'Idioma',
+    assigned: 'Asignado', logged: 'Imputado', excess: 'Exceso', status: 'Estado', realVsAssigned: 'Real vs. asignado', language: 'Idioma',
     internal: 'Interno / sin asignación', outside: 'Interno / fuera de asignación', finished: '(finalizado)',
   },
   status: { ok: 'En margen', over: 'Excedido', under: 'Muy por debajo', none: 'Sin asignación' },
@@ -195,17 +195,64 @@ const es = {
     lastSync: (at: string) => `Última lectura de Jira: ${at}`, neverSynced: 'Todavía no se han leído horas de Jira.',
     ofWorkday: (h: string) => `de ${h} de jornada`,
     kpis: {
-      week: 'Semana', weekTip: 'Horas que has imputado en Jira esta semana frente a tu jornada. «Por imputar» es lo que falta para completarla y «Atrasado», lo que debías haber imputado ya en los días pasados (hoy no cuenta). Pulsa para ver el día a día.',
+      week: 'Semana', weekTip: {
+        lead: 'Lo que has imputado en Jira esta semana frente a tu jornada.',
+        points: [
+          { term: 'Imputado', text: 'horas registradas en Jira de lunes a hoy.' },
+          { term: 'Por imputar', text: 'lo que falta para completar la jornada de la semana.' },
+          { term: 'Atrasado', text: 'lo que ya deberías haber imputado en los días pasados; hoy no cuenta.' },
+        ],
+        foot: 'Pulsa para ver el día a día.',
+      },
       toLog: 'Por imputar', late: 'Atrasado', split: 'Proyectos e internas',
-      splitTip: 'Cómo se reparten tus horas imputadas esta semana: las de tus proyectos activos y las que no pertenecen a ninguno (internas). Pulsa para ver las tarjetas de Jira.',
+      splitTip: {
+        lead: 'Cómo se reparten tus horas imputadas esta semana.',
+        points: [
+          { term: 'Proyectos', text: 'horas de tus proyectos activos.' },
+          { term: 'Interno', text: 'horas que no pertenecen a ningún proyecto (fuera de asignación).' },
+        ],
+        foot: 'Pulsa para ver las tarjetas de Jira.',
+      },
       projects: 'Proyectos', allocation: 'Asignación',
-      allocationTip: 'Horas que te recomiendo dedicar a tus proyectos esta semana, según su asignación y lo que llevas acumulado. El balance es lo que te falta (o te sobra) frente a la asignación acumulada hasta hoy.',
+      allocationTip: {
+        lead: 'Horas que te recomiendo dedicar a tus proyectos esta semana.',
+        points: [
+          { term: 'Recomendadas', text: 'según la asignación de cada proyecto y lo que llevas acumulado.' },
+          { term: 'Te faltan', text: 'lo que te falta (o te sobra) frente a la asignación acumulada hasta hoy.' },
+          { term: 'Sin horas extra', text: 'la recomendación cabe siempre dentro de la jornada.' },
+        ],
+        foot: 'Pulsa para ver el reparto por proyecto.',
+      },
       recommendedWeek: 'recomendadas esta semana', balanceMissing: (h: string) => `Te faltan ${h} acumuladas`, balanceExtra: (h: string) => `Llevas ${h} de más`, balanceEven: 'Vas al día con la asignación',
-      telework: 'Teletrabajo hoy', teleworkTip: 'Cómo repartir la jornada de hoy entre presencial (verde) y teletrabajo (azul) sin pasarte del objetivo de la ventana móvil. Pulsa para ver el detalle.',
+      telework: 'Teletrabajo hoy', teleworkTip: {
+        lead: 'Cómo repartir la jornada de hoy sin pasarte del objetivo de teletrabajo.',
+        points: [
+          { term: 'Presencial', text: 'horas de hoy en la oficina (verde).' },
+          { term: 'Teletrabajo', text: 'horas de hoy en casa (azul).' },
+          { term: 'Quedan', text: 'teletrabajo que aún puedes hacer en la ventana móvil; si te pasas, hoy toca presencial.' },
+        ],
+        foot: 'Pulsa para ver el detalle.',
+      },
       onsite: 'Presencial', remote: 'Teletrabajo', teleworkLeft: (h: string) => `Quedan ${h} de teletrabajo en la ventana`, teleworkOver: (h: string) => `Te has pasado ${h} del límite`, teleworkOff: 'Hoy no es día laborable',
       info: 'Qué es esto', vsJornada: 'vs jornada', vsSesame: 'vs Sesame',
-      balanceTipBoth: 'Dos balances en uno. Violeta: tus horas de Jira del año frente a la jornada teórica. Cian: lo imputado en Jira frente a lo fichado en Sesame (meses validados). Negativo: faltan horas por imputar. Pulsa para ver el desglose por meses, los días desajustados y ajustar.',
-      balance: 'Balance', balanceTip: 'Tus horas de Jira en lo que va de año frente a tu jornada teórica. Positivo: llevas horas de más; negativo: de menos. Hoy no cuenta. Pulsa para ver el desglose por meses y ajustar.',
+      balanceTipBoth: {
+        lead: 'Dos balances en uno.',
+        points: [
+          { term: 'Violeta', text: 'tus horas de Jira del año frente a la jornada teórica.' },
+          { term: 'Cian', text: 'lo imputado en Jira frente a lo fichado en Sesame (meses validados).' },
+          { term: 'Negativo', text: 'faltan horas por imputar.' },
+        ],
+        foot: 'Pulsa para ver el desglose por meses, los días desajustados y ajustar.',
+      },
+      balance: 'Balance', balanceTip: {
+        lead: 'Tus horas de Jira en lo que va de año frente a tu jornada teórica.',
+        points: [
+          { term: 'Positivo', text: 'llevas horas de más.' },
+          { term: 'Negativo', text: 'llevas horas de menos: faltan por imputar.' },
+          { term: 'Hoy', text: 'no cuenta.' },
+        ],
+        foot: 'Pulsa para ver el desglose por meses y ajustar.',
+      },
       mismatches: (n: number) => n === 0 ? 'Todo cuadra' : `${n} ${n === 1 ? 'día desajustado' : 'días desajustados'}`, ofTheory: (logged: string, capacity: string) => `${logged} de ${capacity}`,
     },
     todayTitle: (day: string, logged: string) => `Hoy · jornada ${day} · imputado ${logged}`,
@@ -313,6 +360,43 @@ const es = {
     byWeek: 'Imputado por semana',
     weekTooltip: (logged: string, capacity: string, assigned: string) => `Imputado ${logged} · jornada ${capacity} · asignado ${assigned}`,
     legend: 'Barra de color: imputado. Fondo: jornada.', nothing: 'Nada en este periodo.',
+    kpis: {
+      logged: 'Imputado', toLog: 'Por imputar', missingToAssigned: 'Falta hasta lo asignado', projects: 'Proyectos', split: 'Proyectos e internas', assigned: 'Asignado a proyectos',
+      ofAssigned: (h: string) => `de ${h} asignadas hasta ayer`,
+      states: 'Estado de los proyectos', projectsCount: (n: number): string => (n === 1 ? 'proyecto' : 'proyectos'), noProjects: 'Sin proyectos en este periodo.',
+      loggedTip: {
+        lead: 'Horas imputadas en Jira frente a tu jornada del periodo.',
+        points: [
+          { term: 'Jornada', text: 'las horas laborables del periodo, sin festivos ni vacaciones.' },
+          { term: 'Imputado', text: 'todo lo registrado en Jira, de proyectos y de internas.' },
+          { term: 'Por imputar', text: 'lo que falta para igualar la jornada; si el periodo ya pasó, es lo que quedó sin imputar.' },
+        ],
+      },
+      splitTip: {
+        lead: 'Cómo se reparte lo imputado.',
+        points: [
+          { term: 'Proyectos', text: 'horas de los proyectos que gestionas aquí.' },
+          { term: 'Internas', text: 'horas que no encajan en ningún proyecto (fuera de asignación). Abajo ves su desglose.' },
+        ],
+      },
+      assignedTip: {
+        lead: 'Lo imputado a proyectos frente a lo que les correspondía.',
+        points: [
+          { term: 'Asignado hasta ayer', text: 'horas que te tocaban según el porcentaje de cada proyecto, contadas hasta el día anterior.' },
+          { term: 'Sin internas', text: 'no incluye las horas internas.' },
+          { term: 'Color', text: 'rojo si te has pasado de lo asignado.' },
+        ],
+      },
+      statesTip: {
+        lead: 'Cuántos proyectos hay en cada estado.',
+        points: [
+          { term: 'En margen', text: 'dentro de lo asignado.' },
+          { term: 'Excedido', text: 'has imputado más de lo asignado.' },
+          { term: 'Muy por debajo', text: 'vas muy por detrás de lo asignado.' },
+          { term: 'Sin asignación', text: 'el proyecto no tiene horas asignadas en el periodo.' },
+        ],
+      },
+    },
   },
   config: {
     title: 'Configuración',

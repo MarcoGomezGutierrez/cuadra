@@ -9,7 +9,7 @@ const en: Dictionary = {
   common: {
     save: 'Save', saved: 'Saved.', cancel: 'Cancel', close: 'Close', add: 'Add', remove: 'Remove', edit: 'Edit', delete: 'Delete',
     loading: 'Loading…', from: 'From', to: 'To', project: 'Project', total: 'Total', previous: 'Previous', next: 'Next',
-    assigned: 'Assigned', logged: 'Logged', status: 'Status', realVsAssigned: 'Logged vs. assigned', language: 'Language',
+    assigned: 'Assigned', logged: 'Logged', excess: 'Excess', status: 'Status', realVsAssigned: 'Logged vs. assigned', language: 'Language',
     internal: 'Internal / unassigned', outside: 'Internal / outside allocation', finished: '(finished)',
   },
   status: { ok: 'On track', over: 'Over', under: 'Well below', none: 'Not assigned' },
@@ -196,17 +196,64 @@ const en: Dictionary = {
     lastSync: (at) => `Last read from Jira: ${at}`, neverSynced: 'No hours have been read from Jira yet.',
     ofWorkday: (h) => `of ${h} working time`,
     kpis: {
-      week: 'Week', weekTip: 'Hours you logged in Jira this week against your working time. "Left to log" is what is missing to complete it and "Overdue" is what you should already have logged on past days (today does not count). Click for the day by day.',
+      week: 'Week', weekTip: {
+        lead: 'What you logged in Jira this week against your workday.',
+        points: [
+          { term: 'Logged', text: 'hours recorded in Jira from Monday to today.' },
+          { term: 'Left to log', text: 'what is missing to complete the week.' },
+          { term: 'Overdue', text: 'what you should already have logged on past days; today does not count.' },
+        ],
+        foot: 'Click for the day by day.',
+      },
       toLog: 'Left to log', late: 'Overdue', split: 'Projects and internal',
-      splitTip: 'How your logged hours are split this week: those of your active projects and those that belong to none (internal). Click to see the Jira issues.',
+      splitTip: {
+        lead: 'How your logged hours are split this week.',
+        points: [
+          { term: 'Projects', text: 'hours of your active projects.' },
+          { term: 'Internal', text: 'hours that belong to no project (outside allocation).' },
+        ],
+        foot: 'Click to see the Jira issues.',
+      },
       projects: 'Projects', allocation: 'Allocation',
-      allocationTip: 'Hours I recommend you give to your projects this week, based on their allocation and what you have accumulated. The balance is what you are short of (or over) against the allocation accumulated until today.',
+      allocationTip: {
+        lead: 'Hours I recommend you give to your projects this week.',
+        points: [
+          { term: 'Recommended', text: 'based on the allocation of each project and what you have accumulated.' },
+          { term: 'Short', text: 'what you are short of (or over) against the allocation accumulated until today.' },
+          { term: 'No overtime', text: 'the recommendation always fits within the workday.' },
+        ],
+        foot: 'Click to see the split by project.',
+      },
       recommendedWeek: 'recommended this week', balanceMissing: (h) => `${h} still owed`, balanceExtra: (h) => `${h} ahead`, balanceEven: 'On track with the allocation',
-      telework: 'Telework today', teleworkTip: 'How to split today between onsite (green) and telework (blue) without exceeding the moving-window target. Click for the details.',
+      telework: 'Telework today', teleworkTip: {
+        lead: 'How to split today without exceeding the telework target.',
+        points: [
+          { term: 'Onsite', text: 'hours today at the office (green).' },
+          { term: 'Telework', text: 'hours today at home (blue).' },
+          { term: 'Left', text: 'telework you can still do in the moving window; if you are over, today is onsite.' },
+        ],
+        foot: 'Click for the details.',
+      },
       onsite: 'Onsite', remote: 'Telework', teleworkLeft: (h) => `${h} of telework left in the window`, teleworkOver: (h) => `You are ${h} over the limit`, teleworkOff: 'Today is not a working day',
       info: 'What is this', vsJornada: 'vs workday', vsSesame: 'vs Sesame',
-      balanceTipBoth: 'Two balances in one. Violet: your Jira hours this year against the theoretical working time. Cyan: what you logged in Jira against what you clocked in Sesame (validated months). Negative: hours still to log. Click for the monthly breakdown, the mismatched days and adjustments.',
-      balance: 'Balance', balanceTip: 'Your Jira hours so far this year against your theoretical working time. Positive: hours ahead; negative: hours behind. Today does not count. Click for the monthly breakdown and adjustments.',
+      balanceTipBoth: {
+        lead: 'Two balances in one.',
+        points: [
+          { term: 'Violet', text: 'your Jira hours this year against the theoretical working time.' },
+          { term: 'Cyan', text: 'what you logged in Jira against what you clocked in Sesame (validated months).' },
+          { term: 'Negative', text: 'hours still to log.' },
+        ],
+        foot: 'Click for the monthly breakdown, the mismatched days and adjustments.',
+      },
+      balance: 'Balance', balanceTip: {
+        lead: 'Your Jira hours so far this year against your theoretical working time.',
+        points: [
+          { term: 'Positive', text: 'you are ahead.' },
+          { term: 'Negative', text: 'you are behind: hours still to log.' },
+          { term: 'Today', text: 'does not count.' },
+        ],
+        foot: 'Click for the monthly breakdown and adjustments.',
+      },
       mismatches: (n) => n === 0 ? 'Everything matches' : `${n} mismatched ${n === 1 ? 'day' : 'days'}`, ofTheory: (logged, capacity) => `${logged} of ${capacity}`,
     },
     todayTitle: (day, logged) => `Today · working time ${day} · logged ${logged}`,
@@ -314,6 +361,43 @@ const en: Dictionary = {
     byWeek: 'Logged per week',
     weekTooltip: (logged, capacity, assigned) => `Logged ${logged} · working time ${capacity} · assigned ${assigned}`,
     legend: 'Coloured bar: logged. Background: working time.', nothing: 'Nothing in this period.',
+    kpis: {
+      logged: 'Logged', toLog: 'To log', missingToAssigned: 'Short of what was assigned', projects: 'Projects', split: 'Projects and internal', assigned: 'Assigned to projects',
+      ofAssigned: (h) => `of ${h} assigned up to yesterday`,
+      states: 'Project status', projectsCount: (n) => (n === 1 ? 'project' : 'projects'), noProjects: 'No projects in this period.',
+      loggedTip: {
+        lead: 'Hours logged in Jira against your workday for the period.',
+        points: [
+          { term: 'Workday', text: 'working hours of the period, without holidays or vacation.' },
+          { term: 'Logged', text: 'everything recorded in Jira, projects and internal.' },
+          { term: 'To log', text: 'what is missing to match the workday; if the period is over, what was left unlogged.' },
+        ],
+      },
+      splitTip: {
+        lead: 'How the logged hours split.',
+        points: [
+          { term: 'Projects', text: 'hours of the projects you manage here.' },
+          { term: 'Internal', text: 'hours that match no project (outside allocation). Its breakdown is below.' },
+        ],
+      },
+      assignedTip: {
+        lead: 'Hours logged on projects against what they were due.',
+        points: [
+          { term: 'Assigned up to yesterday', text: 'hours due by the percentage of each project, counted up to the day before.' },
+          { term: 'No internal', text: 'internal hours are not included.' },
+          { term: 'Colour', text: 'red if you went over what was assigned.' },
+        ],
+      },
+      statesTip: {
+        lead: 'How many projects are in each status.',
+        points: [
+          { term: 'On track', text: 'within what was assigned.' },
+          { term: 'Over', text: 'you logged more than assigned.' },
+          { term: 'Well below', text: 'you are far behind what was assigned.' },
+          { term: 'Not assigned', text: 'the project has no assigned hours in the period.' },
+        ],
+      },
+    },
   },
   config: {
     title: 'Configuration',
