@@ -54,6 +54,9 @@ def test_a_period_of_more_than_one_month_is_refused(sample_text):
     ("Tiempo trabajado\n24:05h", "Tiempo trabajado\n24:05"),                  # la cabecera cambió
     ("TOTAL DEL PERIODO 24:05h", "TOTAL 24:05h"),                             # falta el total
     ("Saldo acumulado\n+01:10hDel año, desde el 01/01/2026", "Saldo acumulado\n+01:10h"),
+    ("Lunes 02/03/2026", "Lunes 31/02/2026"),                                  # un día que no existe
+    ("Del 1 de marzo de 2026 al 10 de marzo de 2026", "Del 31 de febrero de 2026 al 10 de marzo de 2026"),
+    ("Vacaciones · 2 días — — —", "Vacaciones · 2 días — — —\nMié 04 – Jue 05"),   # un rango que acaba el documento sin su tipo
 ])
 def test_a_changed_layout_asks_for_a_fix_instead_of_guessing(sample_text, old, new):
     assert old in sample_text
@@ -167,3 +170,11 @@ def test_the_year_of_the_accumulated_balance_is_the_last_resort(sample_text):
     text = text.replace("desde el 01/01", "desde el 01/12/2025").replace("Lunes 02/03", "Lunes 02/03/2026")
     month = SesamePdf().parse_text(text)
     assert month.month == "2026-03" and month.accumulated_since == date(2025, 12, 1)
+
+
+def test_a_range_that_ends_the_document_without_its_type_is_refused(sample_text):
+    from app.integrations.attendance.sesame_pdf import RANGE_START, read_days
+    lines = [line.strip() for line in sample_text.splitlines()]
+    cut = next(i for i, line in enumerate(lines) if RANGE_START.match(line))
+    with pytest.raises(AppError, match="sin su tipo"):
+        read_days(lines[: cut + 1], date(2026, 3, 1))

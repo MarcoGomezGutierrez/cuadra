@@ -104,6 +104,13 @@ def find_year(lines: list[str], title: str, hint: int | None) -> int:
                    code="year_required")
 
 
+def make_date(year: int, month: int, day: int) -> date:
+    try:
+        return date(year, month, day)
+    except ValueError:
+        raise changed(f"{day:02d}/{month:02d}/{year}") from None
+
+
 def month_number(name: str) -> int:
     if name.lower() not in MONTHS:
         raise invalid()
@@ -115,8 +122,8 @@ def read_header(lines: list[str], year: int) -> dict:
     if not any(TITLE.match(line) for line in lines) or not period:
         raise invalid()
     d1, m1, y1, d2, m2, y2 = period.groups()
-    start = date(int(y1 or year), month_number(m1), int(d1))
-    end = date(int(y2 or year), month_number(m2), int(d2))
+    start = make_date(int(y1 or year), month_number(m1), int(d1))
+    end = make_date(int(y2 or year), month_number(m2), int(d2))
     if (start.year, start.month) != (end.year, end.month):
         raise AppError(422, tr("El periodo del PDF abarca más de un mes: descarga la vista mensual.",
                                "The PDF period spans more than one month: download the monthly view."))
@@ -133,7 +140,7 @@ def read_header(lines: list[str], year: int) -> dict:
     return {
         "start": start, "end": end, **values,
         "accumulated": minutes(accumulated.group(1)),
-        "since": date(int(accumulated.group(4) or year), int(accumulated.group(3)), int(accumulated.group(2))),
+        "since": make_date(int(accumulated.group(4) or year), int(accumulated.group(3)), int(accumulated.group(2))),
         "generated": datetime(int(generated.group(3)), int(generated.group(2)), int(generated.group(1)),
                               int(generated.group(4)), int(generated.group(5))) if generated else None,
     }
@@ -156,7 +163,7 @@ def read_days(lines: list[str], start: date) -> list[ParsedDay]:
             pending = None
         elif (row := DAY_ROW.match(line)):
             day, month, year, enter, leave, worked, theoretical, _balance, mode = row.groups()
-            parsed = ParsedDay(day=date(int(year or start.year), int(month), int(day)), kind="none", worked=minutes(worked),
+            parsed = ParsedDay(day=make_date(int(year or start.year), int(month), int(day)), kind="none", worked=minutes(worked),
                                theoretical=minutes(theoretical), first_in=clock(enter), last_out=clock(leave),
                                mode=mode_of(mode), open=leave == "—")
             days.append(parsed)
@@ -174,6 +181,8 @@ def read_days(lines: list[str], start: date) -> list[ParsedDay]:
                 raise changed(f"«{line[:40]}»") from None
         elif STARTS_LIKE_DAY.match(line):
             raise changed(f"«{line[:40]}»")  # parece una fila de día pero no se entiende
+    if pending is not None:  # el documento acaba antes de la línea que dice qué tipo de días son
+        raise changed(tr("un rango de días sin su tipo", "a range of days without its type"))
     return days
 
 
