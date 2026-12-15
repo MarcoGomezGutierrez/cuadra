@@ -43,6 +43,7 @@ export default function MonthTile({ year, month, row, update, selected, onSelect
         <span title={t.attendance.teleworkTip(hm(row.telework), hm(row.possible_telework))}><i className="dot telework" /> {hm(row.telework + row.possible_telework)}</span>
         {percent !== null && <span className="mtile-pct" title={t.attendance.percentTip(percent)}>{percent} %</span>}
       </span>
+      {row.unclassified_days > 0 && <span className="muted small" title={t.attendance.unclassifiedHelp}>{t.attendance.unclassifiedBadge(row.unclassified_days)}</span>}
       {row.pending_days > 0 && <span className="mtile-warn small">⚠ {t.attendance.pendingBadge(row.pending_days)}</span>}
     </button>
   )

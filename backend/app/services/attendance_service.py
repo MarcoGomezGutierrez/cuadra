@@ -44,6 +44,12 @@ def build_month(parsed: ParsedMonth, known: dict[str, str]) -> AttendanceMonth:
     return month
 
 
+def is_unclassified(d: AttendanceDay) -> bool:
+    """Día con horas trabajadas pero sin modo ni fichajes: no cuenta como presencial ni teletrabajo."""
+    split = d.onsite_minutes + d.telework_minutes + d.possible_telework_minutes
+    return d.kind == "none" and not d.open and d.worked_minutes > 0 and split == 0
+
+
 def summary(row: AttendanceMonth) -> dict:
     counted = [d for d in row.days if not d.open]
     return {
@@ -60,6 +66,7 @@ def summary(row: AttendanceMonth) -> dict:
         "telework": sum(d.telework_minutes for d in row.days), "onsite": sum(d.onsite_minutes for d in row.days),
         "possible_telework": sum(d.possible_telework_minutes for d in row.days),
         "pending_days": sum(1 for d in row.days if d.possible_telework_minutes),
+        "unclassified_days": sum(is_unclassified(d) for d in row.days),
     }
 
 
@@ -68,6 +75,7 @@ def day_dict(d: AttendanceDay) -> dict:
         "day": d.day, "kind": d.kind, "worked": d.worked_minutes, "theoretical": d.theoretical_minutes,
         "first_in": clock(d.first_in), "last_out": clock(d.last_out), "mode": d.mode, "open": d.open,
         "telework": d.telework_minutes, "onsite": d.onsite_minutes, "possible_telework": d.possible_telework_minutes, "edited": d.edited,
+        "unclassified": is_unclassified(d),
         "segments": [{"id": s.id, "label": s.label, "start": clock(s.start), "end": clock(s.end), "minutes": s.minutes,
                       "mode": s.mode, "classification": s.classification} for s in d.segments],
     }

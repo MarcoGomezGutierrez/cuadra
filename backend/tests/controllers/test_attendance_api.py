@@ -396,3 +396,15 @@ def test_editing_a_validated_day_still_takes_over_what_came_from_the_provider(cl
     assert calendar_days(client)["2026-03-04"] == ("vacation", "sesame")
     client.patch(f"/api/attendance/months/{month_id}/days/2026-03-04", json={"kind": "holiday"}, headers=H)
     assert calendar_days(client)["2026-03-04"] == ("holiday", "sesame")
+
+
+def test_a_day_with_hours_but_no_mode_or_clock_ins_is_flagged_without_changing_the_split(client, pdf, sample_text):
+    month = upload(client, pdf(sample_text)).json()
+    assert month["unclassified_days"] == 0
+    detail = client.patch(f"/api/attendance/months/{month['id']}/days/2026-03-03", json={"kind": "none", "worked": 500, "theoretical": 525}, headers=H).json()
+    day = next(d for d in detail["day_rows"] if d["day"] == "2026-03-03")
+    assert day["unclassified"] and day["onsite"] == day["telework"] == day["possible_telework"] == 0
+    assert (detail["unclassified_days"], detail["pending_days"]) == (1, 0)
+    assert (detail["telework"], detail["onsite"]) == (195, 330 + 390)   # el reparto del mes no se mueve
+    fixed = client.patch(f"/api/attendance/months/{month['id']}/days/2026-03-03", json={"kind": "none", "worked": 500, "theoretical": 525, "telework": 500}, headers=H).json()
+    assert fixed["unclassified_days"] == 0

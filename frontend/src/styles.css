@@ -98,6 +98,7 @@ tr.detail td { padding-top: 0; white-space: normal; font-size: .85rem; }
 .fdays { display: flex; flex-direction: column; gap: .6rem; min-width: 760px; }
 .fday { border: 1px solid var(--line); border-radius: 10px; background: var(--card); overflow: hidden; }
 .fday.pending { border-color: var(--under); }
+.fday.unclassified { border-style: dashed; }
 .fday.off { background: color-mix(in srgb, var(--line) 30%, var(--card)); }
 .fday-head { display: grid; grid-template-columns: 5rem minmax(120px, 1fr) 7.5rem 4.5rem auto; gap: .9rem; align-items: center; padding: .55rem .8rem; }
 .fday-edit { padding: .2rem .8rem .8rem; }

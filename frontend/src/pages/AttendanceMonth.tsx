@@ -207,10 +207,10 @@ function DayView({ d, locked, editing, act, onEdit, tools }: ViewProps) {
   const parts = free ? [] : partsOf(d)
   const win = windowOf(d)
   return (
-    <div className={`fday${d.possible_telework > 0 ? ' pending' : ''}${free ? ' off' : ''}${editing ? ' editing' : ''}`}>
+    <div className={`fday${d.possible_telework > 0 ? ' pending' : ''}${d.unclassified ? ' unclassified' : ''}${free ? ' off' : ''}${editing ? ' editing' : ''}`}>
       <div className="fday-head">
         <strong className="fday-date">{dateLabel(d.day)}{d.edited && <span title={t.attendance.edited}> ✎</span>}</strong>
-        {d.kind !== 'none' ? <span className={`badge kind-${d.kind}`}>{t.attendance.kinds[d.kind]}</span> : <DayBar d={d} />}
+        {d.kind !== 'none' ? <span className={`badge kind-${d.kind}`}>{t.attendance.kinds[d.kind]}</span> : d.unclassified ? <span className="badge none" title={t.attendance.unclassifiedHelp}>{t.attendance.unclassified}</span> : <DayBar d={d} />}
         {free ? <span /> : <span className="fday-total"><strong>{hm(d.worked)}</strong> <span className="muted small">/ {hm(d.theoretical)}</span></span>}
         {free ? <span /> : <span className="small tone-under" title="Jira">{d.open ? t.attendance.open : d.jira > 0 && d.jira !== d.worked ? `Jira ${hm(d.jira)}` : ''}</span>}
         {editing ? <span /> : <button onClick={onEdit}>{t.common.edit}</button>}
@@ -338,6 +338,11 @@ function Days({ detail, reload, onStale }: { detail: AttendanceDetail; reload: (
   return (
     <div className="scroll">
       <Alert>{error}</Alert>
+      {detail.unclassified_days > 0 && (
+        <div className="alert info" role="status">
+          <strong>{t.attendance.unclassifiedTitle(detail.unclassified_days)}</strong> {t.attendance.unclassifiedHelp}
+        </div>
+      )}
       {detail.pending_days > 0 && (
         <div className="alert warning" role="status">
           <strong className="tone-under">⚠ {t.attendance.pendingTitle(detail.pending_days)}</strong> {t.attendance.pendingHelp}
@@ -480,6 +485,7 @@ export default function MonthDetail({ m, update, onValidate, onDiscard, onStale 
         <h2>
           {monthTitle(m.month)} <span className={`badge ${draft ? 'under' : 'ok'}`}>{t.attendance.status[m.status]}</span>
           {update && draft && <> <span className="badge none">{t.attendance.update}</span></>}
+          {s.unclassified_days > 0 && <> <span className="badge none" title={t.attendance.unclassifiedHelp}>{t.attendance.unclassifiedBadge(s.unclassified_days)}</span></>}
           {s.pending_days > 0 && <> <span className="badge pending" title={t.attendance.pendingHelp}>⚠ {t.attendance.pendingBadge(s.pending_days)}</span></>}
         </h2>
         <button type="button" className="danger trash" onClick={onDiscard}>
