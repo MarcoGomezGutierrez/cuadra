@@ -10,6 +10,9 @@ import { Alert, ConfirmDialog, Dismissible, Modal, Page, useEscape, useLoad } fr
 type Outcome = { id: number; file: string; kind: 'error' | 'success' | 'info'; text: string }
 const AUTO_CLOSE = 5 // segundos que dura el aviso de éxito
 
+/** Igual que el límite del servidor (ATTENDANCE_MAX_BYTES): los PDF no se guardan y el límite solo corta lo absurdo. */
+const MAX_PDF_BYTES = 25 * 1024 * 1024
+
 // Pregunta el año de un PDF que no lo trae en ninguna parte.
 function YearDialog({ file, initial, onAnswer }: { file: string; initial: number; onAnswer: (year: number | null) => void }) {
   const [value, setValue] = useState(String(initial))
@@ -65,6 +68,7 @@ export default function Attendance() {
   const askYear = (file: string) => new Promise<number | null>((resolve) => setAsking({ file, answer: (y) => { setAsking(null); resolve(y) } }))
 
   async function importFile(file: File): Promise<AttendanceImport | null> {
+    if (file.size > MAX_PDF_BYTES) throw new Error(t.attendance.tooBig(MAX_PDF_BYTES / 1024 / 1024)) // el servidor corta la subida y el navegador no llega a leer su respuesta
     let given = ''
     for (;;) { // si el PDF no dice de qué año es, se pregunta y se vuelve a intentar con la respuesta
       try {
