@@ -201,6 +201,7 @@ def edit_day(db: Session, month_id: int, day: date, body: DayEdit) -> dict:
     if not target:
         raise AppError(404, tr("Día no encontrado", "Day not found"))
     before = (target.worked_minutes, target.theoretical_minutes)
+    was_open = target.open
     target.kind = body.kind
     if body.kind == "none" and body.segments:
         by_id = {s.id: s for s in target.segments}
@@ -225,6 +226,7 @@ def edit_day(db: Session, month_id: int, day: date, body: DayEdit) -> dict:
         target.possible_telework_minutes = body.possible if body.kind == "none" else 0
     target.edited = True
     shift_totals(row, target.worked_minutes - before[0], target.theoretical_minutes - before[1])
+    settle_open_days(row, target, before[1] if was_open else 0)
     if row.status == "validated":
         relink_day(db, row.provider, target)
     db.commit()
@@ -270,6 +272,13 @@ def shift_totals(row: AttendanceMonth, worked_delta: int, theoretical_delta: int
     row.theoretical_minutes += theoretical_delta
     row.balance_minutes += balance_delta
     row.accumulated_minutes += balance_delta
+
+
+def settle_open_days(row: AttendanceMonth, day: AttendanceDay, open_theoretical_before: int) -> None:
+    """El tiempo teórico de los días abiertos se suma aparte al acumulado (el proveedor lo cuenta como falta). Un día editado
+    que se cierra, o cuyo teórico cambia, deja de aportar lo que aportaba; sin días abiertos el balance vuelve a ser fiable."""
+    row.open_theoretical_minutes += (day.theoretical_minutes if day.open else 0) - open_theoretical_before
+    row.balance_reliable = not any(d.open for d in row.days)
 
 
 def set_day_off(db: Session, day: date, kind: str, provider: str) -> None:

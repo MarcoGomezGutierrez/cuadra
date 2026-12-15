@@ -342,3 +342,28 @@ def test_a_pdf_without_year_is_imported_once_the_year_is_given(client, pdf, samp
     ok = client.post("/api/attendance/import?provider=sesame&year=2025", content=data, headers=RAW)
     assert ok.status_code == 200 and ok.json()["month"] == "2025-03"
     assert client.post("/api/attendance/import?provider=sesame&year=1800", content=data, headers=RAW).status_code == 422
+
+
+def test_a_closed_open_day_no_longer_adds_its_theoretical_time_twice(client, pdf, sample_text):
+    month = upload(client, pdf(sample_text)).json()
+    assert not month["balance_reliable"] and month["accumulated_adjusted"] == 70 + 525
+    url = f"/api/attendance/months/{month['id']}/days/2026-03-10"
+    done = client.patch(url, json={"kind": "none", "worked": 525, "theoretical": 525, "telework": 0, "onsite": 525}, headers=H).json()
+    assert done["open_days"] == 0 and done["balance_reliable"]
+    assert done["accumulated"] == 70 + 525 and done["accumulated_adjusted"] == 70 + 525   # antes salía 525 de más
+
+
+def test_a_day_that_stays_open_keeps_counting_its_theoretical_time(client, pdf, sample_text):
+    month = upload(client, pdf(sample_text)).json()
+    url = f"/api/attendance/months/{month['id']}/days/2026-03-10"
+    still = client.patch(url, json={"kind": "none", "worked": 0, "theoretical": 480}, headers=H).json()
+    assert still["open_days"] == 1 and not still["balance_reliable"]
+    assert still["accumulated_adjusted"] == still["accumulated"] + 480
+
+
+def test_an_open_day_turned_into_a_day_off_stops_counting_as_missing(client, pdf, sample_text):
+    month = upload(client, pdf(sample_text)).json()
+    off = client.patch(f"/api/attendance/months/{month['id']}/days/2026-03-10", json={"kind": "holiday"}, headers=H).json()
+    assert off["open_days"] == 0 and off["balance_reliable"]
+    assert off["accumulated_adjusted"] == off["accumulated"] == 70 + 525
+
