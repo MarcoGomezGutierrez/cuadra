@@ -111,3 +111,24 @@ def test_the_jira_sesame_check_has_its_own_threshold_link_and_adjustments(client
     assert ok.json()["sesame_check"] == {"threshold_minutes": 10, "clockwork_url": "https://example.test/clock"}
     assert client.put("/api/planning/sesame-adjustments/2026-03", json={"minutes": 30, "note": "x"}, headers=H).status_code == 200
     assert client.get("/api/settings").json()["sesame_check"]["threshold_minutes"] == 10
+
+
+def test_phases_are_listed_chronologically_even_if_created_out_of_order(client):
+    client.post("/api/telework/phases", json=phase("2026-07-01", "2026-09-30"), headers=H)
+    client.post("/api/telework/phases", json=phase("2026-01-01", "2026-03-31"), headers=H)
+    state = client.post("/api/telework/phases", json=phase("2026-04-01", "2026-06-30"), headers=H).json()
+    assert [p["start_date"] for p in state["phases"]] == ["2026-01-01", "2026-04-01", "2026-07-01"]
+
+
+def test_a_phase_can_be_edited_but_not_into_another_one(client):
+    client.post("/api/telework/phases", json=phase("2026-01-14", "2026-04-30"), headers=H)
+    second = client.post("/api/telework/phases", json=phase("2026-05-14", "2026-06-30", 80, 2), headers=H).json()["phases"][1]
+    first = client.get("/api/telework").json()["phases"][0]
+    edited = client.put(f"/api/telework/phases/{first['id']}", json=phase("2026-01-01", "2026-04-30", 35), headers=H).json()
+    assert (edited["phases"][0]["start_date"], edited["phases"][0]["percent"]) == ("2026-01-01", 35)
+    assert edited["phases"][1]["percent"] == 80   # las demás no se tocan
+    clash = client.put(f"/api/telework/phases/{second['id']}", json=phase("2026-04-15", "2026-06-30", 80, 2), headers=H)
+    assert clash.status_code == 409
+    assert client.put("/api/telework/phases/999", json=phase("2026-01-01"), headers=H).status_code == 404
+    same = client.put(f"/api/telework/phases/{second['id']}", json=phase("2026-05-14", "2026-06-30", 70, 2), headers=H)
+    assert same.status_code == 200   # no choca consigo misma

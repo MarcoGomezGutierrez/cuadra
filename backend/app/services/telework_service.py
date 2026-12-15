@@ -32,8 +32,8 @@ def state(db: Session) -> dict:
     today = dates.today()
     rows = telework_repository.list_phases(db)
     thresholds = setting_repository.read(db, "telework")
-    phase = telework_engine.active_phase(
-        [Phase(p.start_date, p.end_date, p.percent, p.window_months) for p in rows], today)
+    phases = [Phase(p.start_date, p.end_date, p.percent, p.window_months) for p in rows]
+    phase = telework_engine.active_phase(phases, today)
     start, _ = telework_engine.window(today, phase.window_months)
     stored = attendance_repository.validated_days_between(db, start, today - timedelta(days=1))
     days = worked_days(stored)
@@ -42,7 +42,7 @@ def state(db: Session) -> dict:
     return {
         "available": bool(days), "pending_days": sum(1 for d in stored if d.possible_telework_minutes and d.kind == "none"), "default_phase": not rows, "phases": [phase_dict(p) for p in rows], "thresholds": thresholds,
         "missing_months": missing,
-        **telework_engine.evaluate(today, phase, days, planning_service.calendar(db), Thresholds(**thresholds)),
+        **telework_engine.evaluate(today, phase, days, planning_service.calendar(db), Thresholds(**thresholds), phases),
     }
 
 
@@ -56,7 +56,7 @@ def range_summary(db: Session, start: date, end: date) -> dict:
     if (end - start).days >= MAX_RANGE_DAYS:
         raise AppError(422, tr("El rango es demasiado largo (máximo unos tres años)", "The range is too long (about three years at most)"))
     rows = telework_repository.list_phases(db)
-    phase = telework_engine.active_phase([Phase(p.start_date, p.end_date, p.percent, p.window_months) for p in rows], end)
+    phases = [Phase(p.start_date, p.end_date, p.percent, p.window_months) for p in rows]
     stored = attendance_repository.validated_days_between(db, start, end)
     days = worked_days(stored)
     loaded = attendance_repository.validated_month_keys(db)
@@ -65,21 +65,39 @@ def range_summary(db: Session, start: date, end: date) -> dict:
     return {
         "available": bool(days), "missing_months": missing,
         "pending_days": sum(1 for d in stored if d.possible_telework_minutes and d.kind == "none"),
-        **telework_engine.summarize(start, end, days, phase, Thresholds(**setting_repository.read(db, "telework"))),
+        **telework_engine.summarize(start, end, days, phases, Thresholds(**setting_repository.read(db, "telework"))),
     }
+
+
+def _ensure_no_overlap(rows: list[TeleworkPhase], body: PhaseIn, closing: list[TeleworkPhase], ignore: int | None = None) -> None:
+    """Una fase no puede solaparse con otra. Las de closing terminan el día anterior al inicio de la nueva."""
+    for p in rows:
+        if p.id == ignore:
+            continue
+        end = body.start_date - timedelta(days=1) if p in closing else p.end_date
+        if p.start_date == body.start_date or (p.start_date <= (body.end_date or date.max) and body.start_date <= (end or date.max)):
+            raise AppError(409, tr("Se solapa con otra fase de teletrabajo", "It overlaps with another telework phase"))
 
 
 def add_phase(db: Session, body: PhaseIn) -> dict:
     rows = telework_repository.list_phases(db)
     closing = [p for p in rows if p.end_date is None and p.start_date < body.start_date]
-    new_end = body.end_date
-    for p in rows:
-        end = body.start_date - timedelta(days=1) if p in closing else p.end_date
-        if p.start_date == body.start_date or (p.start_date <= (new_end or date.max) and body.start_date <= (end or date.max)):
-            raise AppError(409, tr("Se solapa con otra fase de teletrabajo", "It overlaps with another telework phase"))
+    _ensure_no_overlap(rows, body, closing)
     for p in closing:  # abrir una fase cierra la anterior, que seguía abierta
         p.end_date = body.start_date - timedelta(days=1)
     telework_repository.add_phase(db, TeleworkPhase(**body.model_dump()))
+    db.commit()
+    return state(db)
+
+
+def update_phase(db: Session, phase_id: int, body: PhaseIn) -> dict:
+    """Cambia una fase ya creada. No cierra ni mueve las demás: si se solapa con otra, se rechaza."""
+    row = telework_repository.get_phase(db, phase_id)
+    if not row:
+        raise AppError(404, tr("Fase no encontrada", "Phase not found"))
+    _ensure_no_overlap(telework_repository.list_phases(db), body, [], ignore=phase_id)
+    for field, value in body.model_dump().items():
+        setattr(row, field, value)
     db.commit()
     return state(db)
 

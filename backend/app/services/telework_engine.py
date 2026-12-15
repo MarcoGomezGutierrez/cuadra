@@ -55,25 +55,57 @@ def status(percent: float, target: float, th: Thresholds) -> tuple[str, bool]:
     return state, low
 
 
-def evaluate(today: date, phase: Phase, days: list[WorkedDay], cal: Calendar, th: Thresholds) -> dict:
+def allowed(days: list[WorkedDay], phases: list[Phase]) -> float:
+    """Minutos de teletrabajo que permiten esos días: cada uno contra la fase que estaba vigente ese día."""
+    return sum(active_phase(phases, d.day).percent / 100 * d.worked for d in days)
+
+
+def weighted_target(days: list[WorkedDay], phases: list[Phase], fallback: float) -> float:
+    """Objetivo medio de unos días (porcentaje), ponderado por lo trabajado en cada fase."""
+    worked = sum(d.worked for d in days)
+    return round(100 * allowed(days, phases) / worked, 1) if worked else fallback
+
+
+def segments(days: list[WorkedDay], phases: list[Phase]) -> list[dict]:
+    """Los tramos consecutivos del rango que cubre una misma fase, en orden cronológico: su objetivo, lo trabajado, el
+    límite que permite y lo usado. Los días que ninguna fase cubre salen como tramo «por defecto»."""
+    runs: list[tuple[Phase, list[WorkedDay]]] = []
+    for d in sorted((d for d in days if d.worked), key=lambda d: d.day):
+        phase = active_phase(phases, d.day)
+        if runs and runs[-1][0] == phase:
+            runs[-1][1].append(d)
+        else:
+            runs.append((phase, [d]))
+    return [{"percent": phase.percent, "start": rows[0].day, "end": rows[-1].day, "default": phase not in phases,
+             "worked": sum(d.worked for d in rows), "limit": round(phase.percent / 100 * sum(d.worked for d in rows)),
+             "used": sum(d.telework + d.possible for d in rows)} for phase, rows in runs]
+
+
+def evaluate(today: date, phase: Phase, days: list[WorkedDay], cal: Calendar, th: Thresholds,
+             phases: list[Phase] | None = None) -> dict:
+    """phases: todas las fases, para que los días ya trabajados cuenten contra la fase de su momento (si se omite,
+    todo cuenta contra phase). Lo que queda de ventana usa siempre la fase de hoy."""
     start, end = window(today, phase.window_months)
     past = [d for d in days if start <= d.day < today]
+    elapsed_target = weighted_target(past, phases, phase.percent) if phases is not None else phase.percent
+    past_limit = allowed(past, phases) if phases is not None else phase.percent / 100 * sum(d.worked for d in past)
     worked = sum(d.worked for d in past)
     confirmed = sum(d.telework for d in past)
     possible = sum(d.possible for d in past)
     remaining = int(cal.capacity_between(today, end))
     total = worked + remaining
-    limit = phase.percent / 100 * total
+    limit = past_limit + phase.percent / 100 * remaining
     used = confirmed + possible  # el posible teletrabajo cuenta como teletrabajo (criterio conservador)
     left = limit - used
     pct_confirmed = 100 * confirmed / worked if worked else 0.0
     pct_used = 100 * used / worked if worked else 0.0
-    state, low = status(pct_used, phase.percent, th)
+    state, low = status(pct_used, elapsed_target, th)
     today_minutes = int(cal.capacity(today))
     share = min(1.0, max(0.0, left / remaining)) if remaining else 0.0
     telework_today = round(today_minutes * share)
     return {
-        "window_start": start, "window_end": end, "target": phase.percent, "window_months": phase.window_months,
+        "window_start": start, "window_end": end, "target": phase.percent, "target_elapsed": elapsed_target,
+        "segments": segments(past, phases) if phases is not None else [], "window_months": phase.window_months,
         "worked": worked, "telework": confirmed, "possible_telework": possible, "remaining": remaining, "total": total,
         "limit": round(limit), "used": used, "left": round(left),
         "percent_confirmed": round(pct_confirmed, 1), "percent_used": round(pct_used, 1),
@@ -99,7 +131,7 @@ def next_bucket(start: date, unit: str) -> date:
     return start + timedelta(days=1 if unit == "day" else 7)
 
 
-def totals(days: list[WorkedDay]) -> dict:
+def totals(days: list[WorkedDay], phases: list[Phase], fallback: float) -> dict:
     worked = sum(d.worked for d in days)
     telework = sum(d.telework for d in days)
     possible = sum(d.possible for d in days)
@@ -109,23 +141,26 @@ def totals(days: list[WorkedDay]) -> dict:
         "percent_confirmed": round(100 * telework / worked, 1) if worked else 0.0,
         "percent_used": round(100 * used / worked, 1) if worked else 0.0,
         "days": sum(1 for d in days if d.worked), "telework_days": sum(1 for d in days if d.telework + d.possible),
+        "target": weighted_target(days, phases, fallback),
     }
 
 
-def summarize(start: date, end: date, days: list[WorkedDay], phase: Phase, th: Thresholds) -> dict:
-    """Teletrabajo de un rango cualquiera, total y por tramos (día, semana o mes), frente al objetivo de la fase."""
+def summarize(start: date, end: date, days: list[WorkedDay], phases: list[Phase], th: Thresholds) -> dict:
+    """Teletrabajo de un rango cualquiera, total y por tramos (día, semana o mes). El objetivo es el de las fases que
+    cubren esos días, ponderado por lo trabajado en cada una; sin trabajo, el de la fase del último día del tramo."""
     inside = [d for d in days if start <= d.day <= end]
     unit = granularity(start, end)
     buckets, cursor = [], bucket_start(start, unit)
     while cursor <= end:
         following = next_bucket(cursor, unit)
         low, high = max(cursor, start), min(following - timedelta(days=1), end)
-        buckets.append({"start": low, "end": high, **totals([d for d in inside if low <= d.day <= high])})
+        buckets.append({"start": low, "end": high, **totals([d for d in inside if low <= d.day <= high], phases, active_phase(phases, high).percent)})
         cursor = following
-    whole = totals(inside)
-    state, far_below = status(whole["percent_used"], phase.percent, th)
-    return {"start": start, "end": end, "unit": unit, "target": phase.percent, "status": state, "far_below": far_below,
-            **whole, "buckets": buckets}
+    whole = totals(inside, phases, active_phase(phases, end).percent)
+    state, far_below = status(whole["percent_used"], whole["target"], th)
+    parts = segments(inside, phases)
+    return {"start": start, "end": end, "unit": unit, "status": state, "far_below": far_below, **whole,
+            "segments": parts, "varies": len({p["percent"] for p in parts}) > 1, "buckets": buckets}
 
 
 def months_between(start: date, end: date) -> list[str]:

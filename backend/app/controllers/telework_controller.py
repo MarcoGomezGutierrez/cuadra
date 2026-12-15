@@ -26,6 +26,11 @@ def add_phase(body: PhaseIn, db: Session = Depends(get_db)):
     return telework_service.add_phase(db, body)
 
 
+@router.put("/phases/{phase_id}")
+def update_phase(phase_id: int, body: PhaseIn, db: Session = Depends(get_db)):
+    return telework_service.update_phase(db, phase_id, body)
+
+
 @router.delete("/phases/{phase_id}")
 def delete_phase(phase_id: int, db: Session = Depends(get_db)):
     return telework_service.delete_phase(db, phase_id)

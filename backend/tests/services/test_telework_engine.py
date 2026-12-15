@@ -70,7 +70,7 @@ def test_months_between():
 
 def test_a_range_is_summarised_in_total_and_per_bucket_against_the_target():
     rows = days((2, 525, 100, 0), (3, 525, 0, 200), (10, 525, 525, 0))
-    month = te.summarize(date(2026, 3, 1), date(2026, 3, 31), rows, ONE_MONTH, TH)
+    month = te.summarize(date(2026, 3, 1), date(2026, 3, 31), rows, [ONE_MONTH], TH)
     assert month["unit"] == "day" and len(month["buckets"]) == 31
     assert (month["worked"], month["telework"], month["possible_telework"], month["onsite"]) == (1575, 625, 200, 750)
     assert (month["percent_confirmed"], month["percent_used"], month["days"], month["telework_days"]) == (39.7, 52.4, 3, 3)
@@ -79,13 +79,36 @@ def test_a_range_is_summarised_in_total_and_per_bucket_against_the_target():
 
 
 def test_long_ranges_are_grouped_by_week_and_then_by_month():
-    week = te.summarize(date(2026, 1, 1), date(2026, 3, 31), days((2, 525, 0, 0)), ONE_MONTH, TH)
+    week = te.summarize(date(2026, 1, 1), date(2026, 3, 31), days((2, 525, 0, 0)), [ONE_MONTH], TH)
     assert week["unit"] == "week" and week["buckets"][0]["start"] == date(2026, 1, 1) and week["buckets"][1]["start"] == date(2026, 1, 5)
     assert week["buckets"][-1]["end"] == date(2026, 3, 31)
-    year = te.summarize(date(2026, 1, 1), date(2026, 12, 31), days((2, 525, 0, 0)), ONE_MONTH, TH)
+    year = te.summarize(date(2026, 1, 1), date(2026, 12, 31), days((2, 525, 0, 0)), [ONE_MONTH], TH)
     assert year["unit"] == "month" and [b["start"].month for b in year["buckets"]] == list(range(1, 13))
 
 
 def test_a_range_without_work_has_zero_percentages():
-    empty = te.summarize(date(2026, 3, 1), date(2026, 3, 7), [], ONE_MONTH, TH)
+    empty = te.summarize(date(2026, 3, 1), date(2026, 3, 7), [], [ONE_MONTH], TH)
     assert (empty["worked"], empty["percent_used"], empty["status"]) == (0, 0.0, "ok")
+
+
+def test_a_range_crossing_phases_is_measured_against_the_weighted_target():
+    phases = [te.Phase(date(2026, 3, 1), date(2026, 3, 9), 30, 1), te.Phase(date(2026, 3, 10), None, 80, 1)]
+    rows = days((2, 500, 150, 0), (3, 500, 150, 0), (10, 500, 400, 0), (11, 500, 400, 0))
+    r = te.summarize(date(2026, 3, 1), date(2026, 3, 31), rows, phases, TH)
+    assert r["target"] == 55.0 and r["varies"] is True   # (30 % de 1000 + 80 % de 1000) / 2000
+    assert r["percent_used"] == 55.0 and r["status"] == "ok"   # frente al 30 % del final habría salido en rojo
+    assert [(p["percent"], p["worked"], p["limit"], p["used"]) for p in r["segments"]] == [(30, 1000, 300, 300), (80, 1000, 800, 800)]
+    assert [b["target"] for b in r["buckets"] if b["worked"]] == [30.0, 30.0, 80.0, 80.0]
+
+
+def test_days_without_a_phase_use_the_company_default_and_are_flagged():
+    r = te.summarize(date(2026, 3, 1), date(2026, 3, 31), days((2, 500, 0, 0)), [te.Phase(date(2026, 3, 10), None, 80, 1)], TH)
+    assert r["target"] == te.DEFAULT_PERCENT and r["segments"][0]["default"] is True and r["varies"] is False
+
+
+def test_the_moving_window_counts_past_days_against_the_phase_of_their_time():
+    phases = [te.Phase(date(2026, 3, 1), date(2026, 3, 9), 80, 1), te.Phase(date(2026, 3, 10), None, 30, 1)]
+    rows = days((2, 525, 420, 0), (3, 525, 420, 0))   # 80 % de teletrabajo cuando se permitía el 80 %
+    result = te.evaluate(date(2026, 3, 16), phases[1], rows, CAL, TH, phases)
+    assert result["target"] == 30 and result["target_elapsed"] == 80.0 and result["status"] == "ok"
+    assert te.evaluate(date(2026, 3, 16), phases[1], rows, CAL, TH)["status"] == "over"   # sin fases, contra el 30 % de hoy

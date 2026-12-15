@@ -5,7 +5,7 @@ from app.models import TeleworkPhase
 
 
 def list_phases(db: Session) -> list[TeleworkPhase]:
-    return list(db.scalars(select(TeleworkPhase).order_by(TeleworkPhase.start_date)))
+    return list(db.scalars(select(TeleworkPhase).order_by(TeleworkPhase.start_date, TeleworkPhase.id)))
 
 
 def get_phase(db: Session, phase_id: int) -> TeleworkPhase | None:
