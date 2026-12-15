@@ -87,3 +87,16 @@ def test_the_range_analysis_uses_validated_months_only_and_checks_the_dates(clie
     assert client.get("/api/telework/range?start=2026-03-31&end=2026-03-01").status_code == 422
     assert client.get("/api/telework/range?start=2020-01-01&end=2026-03-01").status_code == 422
     assert client.get("/api/telework/range?start=hoy&end=2026-03-01").status_code == 422
+
+
+def test_a_month_fully_in_telework_is_100_percent_even_if_the_pdf_total_has_a_rounding_minute(client, pdf, sample_text):
+    from app.database.session import SessionLocal
+    from app.models import AttendanceDay
+    month = client.post("/api/attendance/import?provider=sesame", content=pdf(sample_text), headers=RAW).json()
+    client.post(f"/api/attendance/months/{month['id']}/validate", headers=H)
+    with SessionLocal() as db:
+        for d in db.query(AttendanceDay).filter(AttendanceDay.kind == "none", AttendanceDay.worked_minutes > 0):
+            d.telework_minutes, d.onsite_minutes, d.possible_telework_minutes = d.worked_minutes - 1, 0, 0
+        db.commit()
+    r = client.get("/api/telework/range?start=2026-03-01&end=2026-03-31").json()
+    assert r["percent_used"] == 100.0 and r["onsite"] == 0

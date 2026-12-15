@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from sqlalchemy.orm import Session
 
 from app.exceptions import AppError
-from app.models import TeleworkPhase
+from app.models import AttendanceDay, TeleworkPhase
 from app.repository import (
     attendance_repository,
     setting_repository,
@@ -21,6 +21,13 @@ def phase_dict(p: TeleworkPhase) -> dict:
     return {"id": p.id, "start_date": p.start_date, "end_date": p.end_date, "percent": p.percent, "window_months": p.window_months}
 
 
+def worked_days(stored: list[AttendanceDay]) -> list[WorkedDay]:
+    """Días con trabajo real. Se trabaja con los minutos clasificados (presencial + teletrabajo + posible): el total del PDF
+    puede diferir en algún minuto por redondeo y un día entero en casa no debe salir por debajo del 100 %."""
+    return [WorkedDay(d.day, 0 if d.kind != "none" or d.open else d.onsite_minutes + d.telework_minutes + d.possible_telework_minutes,
+                      d.telework_minutes, d.possible_telework_minutes) for d in stored]
+
+
 def state(db: Session) -> dict:
     today = dates.today()
     rows = telework_repository.list_phases(db)
@@ -29,8 +36,7 @@ def state(db: Session) -> dict:
         [Phase(p.start_date, p.end_date, p.percent, p.window_months) for p in rows], today)
     start, _ = telework_engine.window(today, phase.window_months)
     stored = attendance_repository.validated_days_between(db, start, today - timedelta(days=1))
-    days = [WorkedDay(d.day, 0 if d.kind != "none" or d.open else d.worked_minutes, d.telework_minutes, d.possible_telework_minutes)
-            for d in stored]
+    days = worked_days(stored)
     loaded = attendance_repository.validated_month_keys(db)
     missing = [m for m in telework_engine.months_between(start, today - timedelta(days=1)) if m not in loaded] if loaded else []
     return {
@@ -52,8 +58,7 @@ def range_summary(db: Session, start: date, end: date) -> dict:
     rows = telework_repository.list_phases(db)
     phase = telework_engine.active_phase([Phase(p.start_date, p.end_date, p.percent, p.window_months) for p in rows], end)
     stored = attendance_repository.validated_days_between(db, start, end)
-    days = [WorkedDay(d.day, 0 if d.kind != "none" or d.open else d.worked_minutes, d.telework_minutes, d.possible_telework_minutes)
-            for d in stored]
+    days = worked_days(stored)
     loaded = attendance_repository.validated_month_keys(db)
     last = min(end, dates.today() - timedelta(days=1))
     missing = [m for m in telework_engine.months_between(start, last) if m not in loaded] if loaded and last >= start else []
