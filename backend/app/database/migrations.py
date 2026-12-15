@@ -29,7 +29,7 @@ def _telework_tables(conn: Connection) -> None:
     nuevas, las crea create_all al terminar; el paso sube la versión."""
 
 
-MIGRATIONS: dict[int, Step] = {2: _attendance_tables, 3: _telework_tables}  # {3: añadir_columna, ...}
+MIGRATIONS: dict[int, Step] = {2: _attendance_tables, 3: _telework_tables}
 KEEP_BACKUPS = 5
 
 
