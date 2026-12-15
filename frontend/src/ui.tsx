@@ -24,6 +24,10 @@ export function useLoad<T>(loader: () => Promise<T>, deps: unknown[]) {
 export const Alert = ({ kind = 'error', children }: { kind?: 'error' | 'info' | 'success'; children: ReactNode }) =>
   children ? <div className={`alert ${kind}`} role={kind === 'error' ? 'alert' : 'status'}>{children}</div> : null
 
+/** Segundos que dura un aviso pasajero: el de éxito o informativo, y el de error (más largo, para dar tiempo a leerlo). */
+export const NOTICE_SECONDS = 5
+export const ERROR_NOTICE_SECONDS = 10
+
 // Aviso que se puede cerrar y, si se da una duración, se cierra solo con una barra que cuenta el tiempo.
 export function Dismissible({ kind = 'info', seconds, onClose, children }: { kind?: 'error' | 'info' | 'success'; seconds?: number; onClose: () => void; children: ReactNode }) {
   useEffect(() => {

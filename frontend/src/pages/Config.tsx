@@ -4,7 +4,7 @@ import { api, type CalendarData, type Settings } from '../api'
 import { clock, longDate, toMinutes } from '../format'
 import { LANGUAGES, type Language, language, setLanguage, t } from '../i18n'
 import { applyTheme } from '../theme'
-import { Alert, ConfirmDialog, Page, useLoad } from '../ui'
+import { Alert, ConfirmDialog, Dismissible, ERROR_NOTICE_SECONDS, NOTICE_SECONDS, Page, useLoad } from '../ui'
 import TeleworkTab from './TeleworkConfig'
 import YearCalendar from './YearCalendar'
 
@@ -225,7 +225,7 @@ export default function Config() {
   const navigate = useNavigate()
   const tab = tabOf(slug) ?? 'jira'
   const { data, error, setData } = useLoad(() => api<Settings>('/settings'), [])
-  const [message, setMessage] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
+  const [message, setMessage] = useState<{ id: number; kind: 'error' | 'success'; text: string } | null>(null)
   const Current = TABS[tab]
   const [dirty, setDirty] = useState(false)
   const [wantedTab, setWantedTab] = useState<keyof typeof TABS | null>(null)
@@ -247,8 +247,10 @@ export default function Config() {
         {(Object.keys(TABS) as (keyof typeof TABS)[]).map((key) => <button key={key} className={tab === key ? 'primary' : ''} onClick={() => (dirty && key !== tab ? setWantedTab(key) : go(key))}>{t.config.tabs[key]}</button>)}
       </div>
       <Alert>{error}</Alert>
-      <Alert kind={message?.kind}>{message?.text}</Alert>
-      {data && <Current settings={data} onChange={setData} onDirty={setDirty} notify={(kind, text) => setMessage({ kind, text })} />}
+      {message && (
+        <Dismissible key={message.id} kind={message.kind} seconds={message.kind === 'error' ? ERROR_NOTICE_SECONDS : NOTICE_SECONDS} onClose={() => setMessage(null)}>{message.text}</Dismissible>
+      )}
+      {data && <Current settings={data} onChange={setData} onDirty={setDirty} notify={(kind, text) => setMessage({ id: Date.now(), kind, text })} />}
       {asking && (
         <ConfirmDialog
           title={t.config.preferences.unsavedTitle} text={t.config.preferences.unsavedText}
