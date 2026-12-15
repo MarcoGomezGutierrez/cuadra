@@ -54,8 +54,8 @@ async function saveLanguage(code: Language) {
 }
 
 const links = (): [string, [string, string][]][] => [
-  [t.nav.daily, [['/', t.nav.planning], ['/informes', t.nav.reports]]],
-  [t.nav.management, [['/proyectos', t.nav.projects], ['/asignaciones', t.nav.allocations], ['/fichajes', t.nav.attendance], ['/teletrabajo', t.nav.telework], ['/historico', t.nav.history]]],
+  [t.nav.daily, [['/', t.nav.planning], ['/informes', t.nav.reports], ['/teletrabajo', t.nav.telework]]],
+  [t.nav.management, [['/proyectos', t.nav.projects], ['/asignaciones', t.nav.allocations], ['/fichajes', t.nav.attendance], ['/historico', t.nav.history]]],
   [t.nav.settings, [['/configuracion', t.nav.config], ['/tutorial', t.nav.tutorial]]],
 ]
 
