@@ -292,10 +292,14 @@ def set_day_off(db: Session, day: date, kind: str, provider: str) -> None:
 def relink_day(db: Session, provider: str, day: AttendanceDay) -> None:
     """Un día de un mes ya validado cambia: el calendario sigue lo que dice el fichaje, solo en ese día."""
     kind = compare.DAY_OFF_KIND.get(day.kind)
+    existing = calendar_repository.get_day_off(db, day.day)
+    if kind and existing and existing.origin != provider:  # lo puesto a mano sigue siendo suyo: cambia el tipo, no el origen ni el nombre
+        existing.kind = kind
+        calendar_repository.add_day_off(db, existing)
+        return
     if kind:
         set_day_off(db, day.day, kind, provider)
         return
-    existing = calendar_repository.get_day_off(db, day.day)
     if existing and existing.origin == provider:  # lo puesto a mano no se toca
         calendar_repository.delete_day_off(db, existing.id)
 

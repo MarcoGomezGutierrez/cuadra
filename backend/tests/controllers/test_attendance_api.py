@@ -93,8 +93,8 @@ def test_attendance_needs_a_session_and_the_app_header(client, pdf, sample_text)
     assert upload(client, pdf(sample_text)).status_code == 401
 
 
-def add_day_off(client, day, kind, origin="manual"):
-    client.post("/api/calendar/days-off", json={"start_date": day, "end_date": day, "kind": kind, "name": "", "fraction": 1}, headers=H)
+def add_day_off(client, day, kind, origin="manual", name=""):
+    client.post("/api/calendar/days-off", json={"start_date": day, "end_date": day, "kind": kind, "name": name, "fraction": 1}, headers=H)
     if origin != "manual":
         from app.database.session import SessionLocal
         from app.models import DayOff
@@ -373,3 +373,26 @@ def test_an_oversized_pdf_is_rejected_by_the_header_and_while_streaming(client, 
     assert upload(client, b"%PDF" + b"0" * 2000).status_code == 413
     chunked = client.post("/api/attendance/import", content=iter([b"0" * 600, b"0" * 600]), headers=RAW)
     assert chunked.status_code == 413
+
+
+def day_off_of(client, day):
+    return next(d for d in client.get("/api/calendar").json()["days_off"] if d["day"] == day)
+
+
+def test_editing_a_validated_day_keeps_the_origin_and_name_of_a_manual_day_off(client, pdf, sample_text):
+    add_day_off(client, "2026-03-03", "absence", name="Local fiesta")
+    month_id = upload(client, pdf(sample_text)).json()["id"]
+    client.post(f"/api/attendance/months/{month_id}/validate", headers=H)    # el PDF dice que trabajó: se queda lo manual
+    client.patch(f"/api/attendance/months/{month_id}/days/2026-03-03", json={"kind": "holiday"}, headers=H)
+    entry = day_off_of(client, "2026-03-03")
+    assert (entry["kind"], entry["origin"], entry["name"]) == ("holiday", "manual", "Local fiesta")   # cambia el tipo, nada más
+    client.patch(f"/api/attendance/months/{month_id}/days/2026-03-03", json={"kind": "none", "worked": 500, "theoretical": 525}, headers=H)
+    assert day_off_of(client, "2026-03-03")["origin"] == "manual"   # y volver a trabajar tampoco lo borra
+
+
+def test_editing_a_validated_day_still_takes_over_what_came_from_the_provider(client, pdf, sample_text):
+    month_id = upload(client, pdf(sample_text)).json()["id"]
+    client.post(f"/api/attendance/months/{month_id}/validate", headers=H)
+    assert calendar_days(client)["2026-03-04"] == ("vacation", "sesame")
+    client.patch(f"/api/attendance/months/{month_id}/days/2026-03-04", json={"kind": "holiday"}, headers=H)
+    assert calendar_days(client)["2026-03-04"] == ("holiday", "sesame")
