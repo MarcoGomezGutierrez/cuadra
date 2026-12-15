@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { api, type Report } from '../api'
+import { api, type Report, type Settings } from '../api'
 import { hm, iso, longDate, parse, shiftDays, shortDate } from '../format'
 import { t } from '../i18n'
 import { Alert, Badge, Bar, Dot, Kpi, OtherHours, Page, useLoad } from '../ui'
@@ -34,6 +34,7 @@ export default function Reports() {
   const report = useLoad(
     () => invalid ? Promise.resolve(null) : api<Report>(`/planning/report?start=${start}&end=${end}`), [start, end])
   const data = invalid ? null : report.data
+  const base = useLoad(() => api<Settings>('/settings'), []).data?.jira.base_url ?? ''
   const label = invalid ? ''
     : mode === 'custom' ? `${longDate(start)} – ${longDate(end)}`
     : mode === 'month'
@@ -103,7 +104,7 @@ export default function Reports() {
           </section>
           <section className="card">
             <h2>{t.common.outside}</h2>
-            <OtherHours items={data.other} empty={t.reports.nothing} />
+            <OtherHours items={data.other} base={base} empty={t.reports.nothing} />
           </section>
         </div>
       </>}

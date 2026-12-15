@@ -77,6 +77,9 @@ tr.clickable { cursor: pointer; } tr.clickable td { border-bottom: 0; }
 .issue-key:hover { border-color: var(--accent); }
 .issue-summary { font-size: .9rem; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .issue-list .hours-track { grid-column: 1 / -1; }
+.issue-list.nested { margin: .6rem 0 0; padding: .1rem .8rem; }
+.issue-list.nested li:last-child { border-bottom: 0; }
+.issue-list.nested .hours-track > div { background: var(--telework, var(--accent)); }
 .issue-list li.issue-total { display: flex; justify-content: space-between; border-bottom: 0; color: var(--muted); }
 .issue-list li.issue-total strong { color: var(--text); }
 tr.detail td { padding-top: 0; white-space: normal; font-size: .85rem; }

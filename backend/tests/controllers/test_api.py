@@ -123,6 +123,9 @@ def test_full_flow(client):
     assert by_name["Aedas"]["logged"] == 60            # ignora las horas de otra persona
     assert by_name["SICAS 2.0"]["logged"] == 150       # incluye la subtarea heredada
     assert week["kpis"]["other"] == 15                 # People queda como interno
+    assert week["other"] == [{"key": "LPG", "name": "Proyecto LPG", "minutes": 15,
+                              "issues": [{"key": "LPG-70", "summary": "Tarea LPG-70", "minutes": 15}]}]  # con sus tareas
+    assert by_name["Aedas"]["issues"] == [{"key": "AHS2-1", "summary": "Tarea AHS2-1", "minutes": 60}]
     assert week["days"][1]["logged"] == 150            # zona horaria de Madrid
     assert week["kpis"]["capacity"] == 2490
     cal = week["calendar"]

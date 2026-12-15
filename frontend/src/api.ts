@@ -35,7 +35,7 @@ export const upload = <T = unknown>(path: string, file: File) => request<T>(path
 
 export type Status = 'over' | 'ok' | 'under' | 'none'
 export type Issue = { key: string; summary: string; minutes: number }
-export type Other = { key: string; name: string; minutes: number }
+export type Other = { key: string; name: string; minutes: number; issues: Issue[] }
 export type WeekProject = {
   id: number; name: string; color: string; percent: number; target: number; logged: number
   recommended: number; remaining: number; today: number; logged_today: number; status: Status

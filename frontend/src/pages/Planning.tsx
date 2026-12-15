@@ -66,7 +66,7 @@ export default function Planning() {
               onClick={() => setKpi(kpi === key ? null : key)} />
           ))}
         </section>
-        {kpi && <KpiDetail kpi={kpi} data={data} />}
+        {kpi && <KpiDetail kpi={kpi} data={data} base={base} />}
 
         {data.workday_balance && <WorkdayBalanceCard data={data.workday_balance} onChange={reload} />}
 
@@ -132,7 +132,7 @@ export default function Planning() {
           </section>
           <section className="card">
             <h2>{t.common.outside}</h2>
-            <OtherHours items={data.other} empty={t.planning.nothing} />
+            <OtherHours items={data.other} base={base} empty={t.planning.nothing} />
           </section>
         </div>
       </>}

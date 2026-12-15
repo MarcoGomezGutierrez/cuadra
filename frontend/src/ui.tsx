@@ -125,8 +125,8 @@ export const Dot = ({ color }: { color: string }) => <span className="dot" style
 
 export const issueUrl = (base: string, key: string) => `${base}/browse/${key}`
 
-/** Horas fuera de los proyectos: una fila por origen, con su peso sobre el total y el total al pie. */
-export function OtherHours({ items, empty }: { items: Other[]; empty: string }) {
+/** Horas fuera de los proyectos: un bloque por proyecto de Jira con el desglose de sus tarjetas y el total al pie. */
+export function OtherHours({ items, base, empty }: { items: Other[]; base: string; empty: string }) {
   if (items.length === 0) return <p className="muted">{empty}</p>
   const sorted = [...items].sort((a, b) => b.minutes - a.minutes)
   const total = sorted.reduce((a, o) => a + o.minutes, 0)
@@ -145,6 +145,18 @@ export function OtherHours({ items, empty }: { items: Other[]; empty: string }) 
             <div className="hours-track" aria-hidden="true">
               <div style={{ width: `${total ? (o.minutes / total) * 100 : 0}%` }} />
             </div>
+            {o.issues.length > 0 && (
+              <ul className="issue-list nested">
+                {o.issues.map((i) => (
+                  <li key={i.key}>
+                    {base ? <a className="issue-key" href={issueUrl(base, i.key)} target="_blank" rel="noreferrer">{i.key}</a> : <span className="issue-key">{i.key}</span>}
+                    <span className="issue-summary" title={i.summary}>{i.summary}</span>
+                    <strong className="hours-value">{hm(i.minutes)}</strong>
+                    <div className="hours-track" aria-hidden="true"><div style={{ width: `${o.minutes ? (i.minutes / o.minutes) * 100 : 0}%` }} /></div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </li>
         )
       })}

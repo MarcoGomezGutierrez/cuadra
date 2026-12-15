@@ -10,7 +10,7 @@ const tone = (minutes: number) => (minutes < 0 ? 'tone-under' : 'tone-ok')
 const dayName = (date: string) => parse(date).toLocaleDateString(t.locale, { weekday: 'long', day: 'numeric', month: 'short' })
 
 /** Explica de dónde sale la cifra de un KPI de la semana. */
-export default function KpiDetail({ kpi, data }: { kpi: KpiKey; data: Week }) {
+export default function KpiDetail({ kpi, data, base }: { kpi: KpiKey; data: Week; base: string }) {
   const d = t.kpiDetail
   const k = data.kpis
 
@@ -44,7 +44,7 @@ export default function KpiDetail({ kpi, data }: { kpi: KpiKey; data: Week }) {
       <section className="card kpi-detail">
         <h2>{t.common.internal}</h2>
         <p className="muted">{d.internalHelp}</p>
-        <OtherHours items={data.other} empty={t.planning.nothing} />
+        <OtherHours items={data.other} base={base} empty={t.planning.nothing} />
       </section>
     )
   }
