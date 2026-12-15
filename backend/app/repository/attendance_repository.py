@@ -33,6 +33,11 @@ def delete_month(db: Session, row: AttendanceMonth) -> None:
     db.flush()
 
 
+def validated_months_between(db: Session, start: date, end: date) -> list[AttendanceMonth]:
+    return list(db.scalars(select(AttendanceMonth).where(
+        AttendanceMonth.status == "validated", AttendanceMonth.period_start <= end, AttendanceMonth.period_end >= start)))
+
+
 def validated_days_between(db: Session, start: date, end: date) -> list[AttendanceDay]:
     return list(db.scalars(select(AttendanceDay).join(AttendanceMonth).where(
         AttendanceMonth.status == "validated", AttendanceDay.day >= start, AttendanceDay.day <= end)))

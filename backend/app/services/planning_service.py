@@ -73,9 +73,7 @@ class Snapshot:
     def sesame_check(self, per_day: dict[date, float], since: date, until: date) -> dict | None:
         """Jira frente a los fichajes validados de Sesame, día a día. None si no hay ningún mes validado en el rango."""
         sesame: dict[date, int] = {}
-        for month in attendance_repository.list_months(self.db):
-            if month.status != "validated":
-                continue
+        for month in attendance_repository.validated_months_between(self.db, since, until):
             worked = {d.day: d for d in month.days}
             for day in engine.days(max(month.period_start, since), min(month.period_end, until)):
                 row = worked.get(day)
