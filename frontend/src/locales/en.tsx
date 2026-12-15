@@ -98,9 +98,24 @@ const en: Dictionary = {
       targetWeighted: 'average of the phases in the period',
       targetMark: 'Target of the phase of each slice',
       tips: {
-        percent: 'Share of the hours worked in the period that were telework (confirmed plus possible). Green: within target; amber or red: above it.',
+        percent: {
+          lead: 'What share of your hours worked was telework.',
+          points: [
+            { term: 'Confirmed', text: 'only telework recorded in the attendance.' },
+            { term: 'With possible', text: 'also adds Web clock-ins with no type (home or office), counted as telework until you confirm them in Attendance. It is the big figure and the one compared with the target.' },
+            { term: 'Colour', text: 'green if it does not exceed the target; amber or red if it does.' },
+          ],
+          foot: 'With no days to confirm, both figures are equal.',
+        },
         target: 'Telework percentage allowed by the phase in force (Settings → Telework).',
-        targetWeighted: 'The period crosses phases with different percentages. Each day is measured against the phase of its time and the target is the average weighted by hours worked. The breakdown is below.',
+        targetWeighted: {
+          lead: 'Average target: the period crosses phases with different percentages.',
+          points: [
+            { term: 'Each day', text: 'is measured against the phase in force that day.' },
+            { term: 'Weighted', text: 'phases weigh by the hours worked in each.' },
+          ],
+          foot: 'The breakdown by phase is below.',
+        },
         onsite: 'Hours worked at the office or at the client in the period.',
         telework: 'Telework hours in the period: confirmed plus possible (unclassified days, counted as telework to be safe).',
         worked: 'Hours actually worked according to validated attendance; holidays and vacation do not count.',
@@ -136,9 +151,22 @@ const en: Dictionary = {
       window: 'Window: months over which compliance is measured (today in the middle).',
     },
     tips: {
-      percent: 'Telework (confirmed plus possible) over the hours worked in the window up to yesterday. Compared with the target of each past day, not only today\'s.',
+      percent: {
+        lead: 'Telework over the hours worked in the window, up to yesterday.',
+        points: [
+          { term: 'Confirmed', text: 'only telework recorded in the attendance.' },
+          { term: 'With possible', text: 'also adds Web clock-ins with no type, counted as telework until you confirm them in Attendance.' },
+          { term: 'Reference', text: 'each past day is compared with the target of its phase, not only today\'s.' },
+        ],
+      },
       target: 'Percentage allowed today by your current phase; it is used for what is left of the window.',
-      limit: 'Telework hours the whole window allows: what is already worked against the target of its phase, plus what is left against today\'s.',
+      limit: {
+        lead: 'Telework hours the whole window allows.',
+        points: [
+          { term: 'Already worked', text: 'against the target of its phase.' },
+          { term: 'What is left', text: 'against today\'s target.' },
+        ],
+      },
       used: 'Telework hours already done in the window (confirmed plus possible).',
       left: 'Limit minus used: what you can still telework, or how much you went over.',
     },

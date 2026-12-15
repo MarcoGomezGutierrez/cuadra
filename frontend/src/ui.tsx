@@ -54,13 +54,27 @@ export const Page = ({ title, subtitle, actions, children }: { title: string; su
   </>
 )
 
-type KpiProps = { label: string; value: string; hint?: string; tip?: string; tone?: Status; open?: boolean; onClick?: () => void }
+/** Ayuda de un indicador: una frase y, debajo, los puntos que hay que saber, cada uno con su término en negrita. */
+export type Tip = { lead: string; points?: { term: string; text: string }[]; foot?: string }
+
+export function TipBody({ tip }: { tip: string | Tip }) {
+  if (typeof tip === 'string') return <>{tip}</>
+  return (
+    <>
+      <strong className="tip-lead">{tip.lead}</strong>
+      {tip.points && <ul className="tip-list">{tip.points.map((p) => <li key={p.term}><b>{p.term}</b><span>{p.text}</span></li>)}</ul>}
+      {tip.foot && <em className="tip-foot">{tip.foot}</em>}
+    </>
+  )
+}
+
+type KpiProps = { label: string; value: string; hint?: string; tip?: string | Tip; tone?: Status; open?: boolean; onClick?: () => void }
 
 export const Kpi = ({ label, value, hint, tip, tone, open, onClick }: KpiProps) => {
   const body = <>
     <span className="kpi-head">
       <span className="muted">{label}</span>
-      {tip && <span className="pk-info" tabIndex={0} role="img" aria-label={t.planning.kpis.info}>ⓘ<span className="pk-tip" role="tooltip">{tip}</span></span>}
+      {tip && <span className="pk-info" tabIndex={0} role="img" aria-label={t.planning.kpis.info}>ⓘ<span className="pk-tip" role="tooltip"><TipBody tip={tip} /></span></span>}
     </span>
     <strong className={tone ? `tone-${tone}` : ''}>{value}</strong>
     {hint && <small className="muted">{hint}</small>}

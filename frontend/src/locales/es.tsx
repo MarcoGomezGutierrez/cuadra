@@ -97,9 +97,24 @@ const es = {
       targetWeighted: 'media de las fases del periodo',
       targetMark: 'Objetivo de la fase de cada tramo',
       tips: {
-        percent: 'Parte de las horas trabajadas en el periodo que fueron teletrabajo (confirmado más posible). Verde: dentro del objetivo; ámbar o rojo: por encima.',
+        percent: {
+          lead: 'Qué parte de tus horas trabajadas fue teletrabajo.',
+          points: [
+            { term: 'Confirmado', text: 'solo el teletrabajo que consta en los fichajes.' },
+            { term: 'Con el posible', text: 'suma los fichajes Web sin tipo (casa u oficina), que cuentan como teletrabajo hasta que los confirmes en Fichajes. Es la cifra grande y la que se compara con el objetivo.' },
+            { term: 'Color', text: 'verde si no pasa del objetivo; ámbar o rojo si lo supera.' },
+          ],
+          foot: 'Si no hay días por confirmar, las dos cifras coinciden.',
+        },
         target: 'Porcentaje de teletrabajo que te corresponde según la fase vigente (Configuración → Teletrabajo).',
-        targetWeighted: 'El periodo cruza fases con porcentajes distintos. Cada día se mide contra la fase de su momento y el objetivo es la media ponderada por las horas trabajadas. Abajo ves el desglose.',
+        targetWeighted: {
+          lead: 'Objetivo medio: el periodo cruza fases con porcentajes distintos.',
+          points: [
+            { term: 'Cada día', text: 'se mide contra la fase que regía ese día.' },
+            { term: 'Ponderado', text: 'las fases pesan según las horas trabajadas en cada una.' },
+          ],
+          foot: 'El desglose por fases está más abajo.',
+        },
         onsite: 'Horas trabajadas en la oficina o con el cliente en el periodo.',
         telework: 'Horas de teletrabajo del periodo: las confirmadas más las posibles (días sin clasificar, que cuentan como teletrabajo por prudencia).',
         worked: 'Horas realmente trabajadas según los fichajes validados; no cuentan festivos ni vacaciones.',
@@ -135,9 +150,22 @@ const es = {
       window: 'Ventana: meses sobre los que se calcula el cumplimiento (la fecha de hoy en el centro).',
     },
     tips: {
-      percent: 'Teletrabajo (confirmado más posible) sobre las horas trabajadas en la ventana, hasta ayer. Se compara con el objetivo de cada día pasado, no solo con el de hoy.',
+      percent: {
+        lead: 'Teletrabajo sobre las horas trabajadas en la ventana, hasta ayer.',
+        points: [
+          { term: 'Confirmado', text: 'solo el teletrabajo que consta en los fichajes.' },
+          { term: 'Con el posible', text: 'suma los fichajes Web sin tipo, que cuentan como teletrabajo hasta que los confirmes en Fichajes.' },
+          { term: 'Referencia', text: 'cada día pasado se compara con el objetivo de su fase, no solo con el de hoy.' },
+        ],
+      },
       target: 'Porcentaje que te corresponde hoy según tu fase vigente; es el que se usa para lo que queda de ventana.',
-      limit: 'Horas de teletrabajo que te permite la ventana entera: lo ya trabajado contra el objetivo de su fase, más lo que queda contra el de hoy.',
+      limit: {
+        lead: 'Horas de teletrabajo que permite la ventana entera.',
+        points: [
+          { term: 'Ya trabajado', text: 'contra el objetivo de su fase.' },
+          { term: 'Lo que queda', text: 'contra el objetivo de hoy.' },
+        ],
+      },
       used: 'Horas de teletrabajo ya hechas en la ventana (confirmadas más posibles).',
       left: 'Límite menos usado: lo que aún puedes teletrabajar, o lo que te has pasado.',
     },
