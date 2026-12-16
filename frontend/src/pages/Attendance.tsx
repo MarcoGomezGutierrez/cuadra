@@ -183,6 +183,7 @@ export default function Attendance() {
       {selected && (
         <MonthDetail key={selected.id} m={selected} update={hasValidated(selected)}
           onValidate={(choices) => void act(() => api(`/attendance/months/${selected.id}/validate`, 'POST', { choices }))}
+          onChanged={() => void months.reload()}
           onStale={() => { setNotice(t.attendance.staleNotice); void Promise.all([months.reload(), missing.reload(), labels.reload()]) }}
           onDiscard={() => (selected.status === 'draft' ? void act(() => api(`/attendance/months/${selected.id}`, 'DELETE')) : setDeleting(selected))} />
       )}
