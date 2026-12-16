@@ -293,10 +293,10 @@ function DayCard({ d, readOnly, editing, act, onEdit, onSave, onCancel }: CardPr
   return editing ? <EditingDay d={d} onSave={onSave} onCancel={onCancel} /> : <DayView d={d} readOnly={readOnly} editing={false} act={act} onEdit={onEdit} />
 }
 
-type DaysProps = { detail: AttendanceDetail; readOnly: boolean; reload: (data: AttendanceDetail) => void; onStale: () => void }
+type DaysProps = { detail: AttendanceDetail; readOnly: boolean; reload: (data: AttendanceDetail) => void; onStale: () => void; onChanged: () => void }
 
 // Un mes validado solo se puede tocar con la edición habilitada (readOnly = false); un borrador siempre.
-function Days({ detail, readOnly, reload, onStale }: DaysProps) {
+function Days({ detail, readOnly, reload, onStale, onChanged }: DaysProps) {
   const [editing, setEditing] = useState('')
   const [error, setError] = useState('')
   const base = `/attendance/months/${detail.id}`
@@ -309,6 +309,7 @@ function Days({ detail, readOnly, reload, onStale }: DaysProps) {
     try {
       reload(await call())
       setError('')
+      onChanged()
     } catch (e) {
       fail(e)
     }
@@ -330,6 +331,7 @@ function Days({ detail, readOnly, reload, onStale }: DaysProps) {
       reload(await api<AttendanceDetail>(`${base}/days/${day}`, 'PATCH', body))
       setEditing('')
       setError('')
+      onChanged()
     } catch (e) {
       fail(e)
     }
@@ -470,9 +472,9 @@ function Summary({ s }: { s: AttendanceMonth }) {
   )
 }
 
-type Props = { m: AttendanceMonth; update: boolean; onValidate: (choices: Record<string, string>) => void; onDiscard: () => void; onStale: () => void }
+type Props = { m: AttendanceMonth; update: boolean; onValidate: (choices: Record<string, string>) => void; onDiscard: () => void; onStale: () => void; onChanged: () => void }
 
-export default function MonthDetail({ m, update, onValidate, onDiscard, onStale }: Props) {
+export default function MonthDetail({ m, update, onValidate, onDiscard, onStale, onChanged }: Props) {
   const [choices, setChoices] = useState<Record<string, string>>({})
   const [editMode, setEditMode] = useState(false) // solo un mes validado necesita habilitarla
   const [asking, setAsking] = useState(false)
@@ -516,7 +518,7 @@ export default function MonthDetail({ m, update, onValidate, onDiscard, onStale 
         <div className="stack">
           {draft && <Changes detail={data} />}
           {draft && <CalendarDiff rows={data.calendar} choices={choices} setChoices={setChoices} />}
-          <Days detail={data} readOnly={!draft && !editMode} reload={setData} onStale={() => { void reload(); onStale() }} />
+          <Days detail={data} readOnly={!draft && !editMode} reload={setData} onChanged={onChanged} onStale={() => { void reload(); onStale() }} />
           <Compare detail={data} />
         </div>
       )}
