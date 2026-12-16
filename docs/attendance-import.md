@@ -151,9 +151,12 @@ Holidays, vacations and company days off imported from the provider show a **lin
 
 - A month can be edited day by day (kind, worked, theoretical, onsite, telework), draft or validated. Editing a validated
   month asks for confirmation once (the change applies immediately) and keeps the calendar in step for that day only:
-  a day off from the provider is created or removed; a day put by hand is never touched. Editing moves the month
-  totals only by what changed (the PDF totals carry the provider's rounding).
+  a day off from the provider is created or removed; a day put by hand keeps its origin and its name (only its kind
+  follows the edit, so a later import cannot delete it). Editing moves the month totals only by what changed (the PDF
+  totals carry the provider's rounding). The theoretical time is optional in the request: without it the day keeps its own.
   An edited day is flagged and its possible telework is cleared (what the user decided is no longer "possible").
+- A day with worked hours but no mode and no clock-ins counts as neither onsite nor telework. It is shown as
+  "unclassified" (day, month and tile) with a note to edit it; no percentage changes because of it.
 - Comparison with the manual calendar is one row per day where the PDF or the calendar says something: `same`
   (becomes linked), `imported_only`, `manual_only` and `different`. The user picks a side per difference; the
   default is the PDF, except a day put by hand that the PDF does not mention, which is kept. A day that came from the
@@ -193,9 +196,15 @@ Holidays, vacations and company days off imported from the provider show a **lin
   hours worked against theoretical with a progress bar, the balance, the onsite/telework split and the pending warning.
   Months not loaded are dashed placeholders. A month with a draft and a validated version shows the draft (badge "update").
   Clicking a tile opens its detail below the grid.
-- The year of a PDF is read from the period line, then from the dates inside the document, then from the title in the PDF
-  properties. If none says it, the API answers 422 with `code: "year_required"` and the web asks the user, then sends the
+- The year of a PDF is read from the period line, then from the dates of the days, then from the title in the PDF
+  properties; the start of the accumulated balance is the last resort because it can belong to an earlier year. If none says it, the API answers 422 with `code: "year_required"` and the web asks the user, then sends the
   file again with `?year=`. A year written in the PDF always wins over the one the user types.
+- Limits: 25 MB per PDF (checked on `Content-Length` and while streaming), 40 pages and 2 million characters of text. The web
+  warns before sending a bigger file. The PDF is never stored, only what is read from it.
+- An impossible date (31/02) or a range of days that ends the document without its type is reported as a changed layout.
+- A PDF generated before the validated month it would replace is still loaded as a draft, but the notice stays on screen until
+  closed (`older_than_validated`), so newer data is not replaced by mistake.
+- The import runs in the thread pool (a synchronous route; the body is read in a dependency), so other requests do not wait.
 - `AppError` carries an optional stable `code` so the web can act on it without reading the message.
 
 ## Telework analysis by period
