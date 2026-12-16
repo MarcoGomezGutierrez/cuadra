@@ -1,13 +1,15 @@
-import { type FormEvent, useEffect, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { Navigate, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { api, type CalendarData, type Settings } from '../api'
 import { clock, longDate, toMinutes } from '../format'
 import { LANGUAGES, type Language, language, setLanguage, t } from '../i18n'
 import { applyTheme } from '../theme'
-import { Alert, Page, useLoad } from '../ui'
+import { Alert, ConfirmDialog, Dismissible, ERROR_NOTICE_SECONDS, NOTICE_SECONDS, Page, useLoad } from '../ui'
+import TeleworkTab from './TeleworkConfig'
 import YearCalendar from './YearCalendar'
 
 type Notify = (kind: 'error' | 'success', text: string) => void
-type Props = { settings: Settings; onChange: (s: Settings) => void; notify: Notify }
+type Props = { settings: Settings; onChange: (s: Settings) => void; notify: Notify; onDirty?: (dirty: boolean) => void }
 
 async function attempt(notify: Notify, action: () => Promise<string | void>) {
   try {
@@ -132,7 +134,11 @@ function DaysOffTab({ settings, onChange, notify }: Props) {
   )
 }
 
-function PlanningTab({ settings, onChange, notify }: Props) {
+function PlanningTab(props: Props) {
+  return <><RecommendationsForm {...props} /><SesameCheckForm {...props} /></>
+}
+
+function RecommendationsForm({ settings, onChange, notify }: Props) {
   const [form, setForm] = useState(settings.planning)
   const field = (key: keyof Settings['planning'], label: string, help: string, max: number) => (
     <label>{label}<input type="number" min={0} max={max} value={form[key]} onChange={(e) => setForm({ ...form, [key]: Number(e.target.value) })} /><small className="muted">{help}</small></label>
@@ -148,9 +154,36 @@ function PlanningTab({ settings, onChange, notify }: Props) {
   )
 }
 
-function PreferencesTab({ settings, onChange, notify }: Props) {
+function SesameCheckForm({ settings, onChange, notify }: Props) {
+  const c = t.config.sesameCheck
+  const [form, setForm] = useState(settings.sesame_check)
+  return (
+    <form className="card stack" onSubmit={(e) => { e.preventDefault(); void attempt(notify, async () => onChange(await api<Settings>('/settings/sesame-check', 'PUT', form))) }}>
+      <h2>{c.title}</h2>
+      <label>{c.threshold}
+        <input type="number" min={0} max={240} value={form.threshold_minutes} onChange={(e) => setForm({ ...form, threshold_minutes: Number(e.target.value) })} />
+        <small className="muted">{c.thresholdHelp}</small>
+      </label>
+      <label>{c.clockwork}
+        <input type="url" placeholder="https://" value={form.clockwork_url} onChange={(e) => setForm({ ...form, clockwork_url: e.target.value })} />
+        <small className="muted">{c.clockworkHelp}</small>
+      </label>
+      <button className="primary">{t.common.save}</button>
+    </form>
+  )
+}
+
+function PreferencesTab({ settings, onChange, notify, onDirty }: Props) {
   const [form, setForm] = useState({ ...settings.preferences, language })
+  // Vista previa en vivo: el tema se aplica mientras se edita, pero solo lo guardado es definitivo.
   useEffect(() => applyTheme(form), [form])
+  const saved = useRef(settings.preferences)
+  saved.current = settings.preferences
+  const s = settings.preferences
+  const dirty = form.theme !== s.theme || form.accent !== s.accent || form.sidebar !== s.sidebar || form.language !== language
+  useEffect(() => onDirty?.(dirty), [dirty, onDirty])
+  // Al salir de la pestaña se vuelve siempre a lo guardado (si se guardó, es lo nuevo).
+  useEffect(() => () => { onDirty?.(false); applyTheme(saved.current) }, [onDirty])
   // Si se cambia desde el menú lateral, este desplegable lo refleja y no lo revierte al guardar.
   useEffect(() => setForm((f) => ({ ...f, language })), [language])
   return (
@@ -181,21 +214,56 @@ function SecurityTab({ notify }: Props) {
   )
 }
 
-const TABS = { jira: JiraTab, workday: WorkdayTab, days: DaysOffTab, planning: PlanningTab, preferences: PreferencesTab, security: SecurityTab } as const
+const TABS = { jira: JiraTab, workday: WorkdayTab, days: DaysOffTab, planning: PlanningTab, telework: TeleworkTab, preferences: PreferencesTab, security: SecurityTab } as const
+
+/** Cada pestaña tiene su dirección (/configuracion/jira…): se puede enlazar y sobrevive a recargar la página. */
+const SLUGS = { jira: 'jira', workday: 'jornada', days: 'dias', planning: 'planificacion', telework: 'teletrabajo', preferences: 'preferencias', security: 'seguridad' } as const
+const tabOf = (slug?: string) => (Object.keys(SLUGS) as (keyof typeof TABS)[]).find((key) => SLUGS[key] === slug)
 
 export default function Config() {
+  const { tab: slug } = useParams()
+  const navigate = useNavigate()
+  const tab = tabOf(slug) ?? 'jira'
   const { data, error, setData } = useLoad(() => api<Settings>('/settings'), [])
-  const [tab, setTab] = useState<keyof typeof TABS>('jira')
-  const [message, setMessage] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
+  const [message, setMessage] = useState<{ id: number; kind: 'error' | 'success'; text: string } | null>(null)
   const Current = TABS[tab]
+  const [dirty, setDirty] = useState(false)
+  const [wantedTab, setWantedTab] = useState<keyof typeof TABS | null>(null)
+  // Navegar a otra pantalla con cambios sin guardar pide confirmación.
+  // Cambiar de pestaña tiene su propio aviso: el bloqueo solo salta al salir de Configuración.
+  const blocker = useBlocker(({ nextLocation }) => dirty && !nextLocation.pathname.startsWith('/configuracion'))
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+  const go = (key: keyof typeof TABS) => { setDirty(false); setMessage(null); navigate(`/configuracion/${SLUGS[key]}`) }
+  const asking = blocker.state === 'blocked' || wantedTab !== null
+  if (slug && !tabOf(slug)) return <Navigate to="/configuracion" replace />
   return (
     <Page title={t.config.title}>
       <div className="tabs">
-        {(Object.keys(TABS) as (keyof typeof TABS)[]).map((key) => <button key={key} className={tab === key ? 'primary' : ''} onClick={() => { setTab(key); setMessage(null) }}>{t.config.tabs[key]}</button>)}
+        {(Object.keys(TABS) as (keyof typeof TABS)[]).map((key) => <button key={key} className={tab === key ? 'primary' : ''} onClick={() => (dirty && key !== tab ? setWantedTab(key) : go(key))}>{t.config.tabs[key]}</button>)}
       </div>
       <Alert>{error}</Alert>
-      <Alert kind={message?.kind}>{message?.text}</Alert>
-      {data && <Current settings={data} onChange={setData} notify={(kind, text) => setMessage({ kind, text })} />}
+      {message && (
+        <Dismissible key={message.id} kind={message.kind} seconds={message.kind === 'error' ? ERROR_NOTICE_SECONDS : NOTICE_SECONDS} onClose={() => setMessage(null)}>{message.text}</Dismissible>
+      )}
+      {data && <Current settings={data} onChange={setData} onDirty={setDirty} notify={(kind, text) => setMessage({ id: Date.now(), kind, text })} />}
+      {asking && (
+        <ConfirmDialog
+          title={t.config.preferences.unsavedTitle} text={t.config.preferences.unsavedText}
+          confirm={t.config.preferences.discard} cancel={t.config.preferences.stay}
+          onCancel={() => { if (blocker.state === 'blocked') blocker.reset(); setWantedTab(null) }}
+          onConfirm={() => {
+            // Al cambiar de pestaña o de pantalla la pestaña se desmonta y revierte el tema.
+            if (wantedTab) go(wantedTab)
+            setWantedTab(null)
+            if (blocker.state === 'blocked') blocker.proceed()
+          }}
+        />
+      )}
     </Page>
   )
 }

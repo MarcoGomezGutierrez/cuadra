@@ -49,6 +49,8 @@ You do need a **Jira Cloud** site (`https://your-site.atlassian.net`); Jira Serv
 - Configurable working week, special periods (for example, shorter summer days) and a yearly calendar for holidays, vacations and absences.
 - History of finished projects, light and dark themes, English and Spanish.
 - Read-only access to Jira: Cuadra never writes to it.
+- Attendance import: load the monthly "time worked" PDF of your time-clock app (Sesame for now), review and fix each month as a draft, compare it with your calendar and with Jira, and validate it. Holidays and vacations from the PDF are linked to the calendar. The PDF is read on your computer; your name and ID are never stored.
+- Telework: the share of your worked hours done from home in a moving window, against a target you define in phases, with a recommendation of how to split today between onsite and telework.
 
 ## Tech stack
 
@@ -61,7 +63,7 @@ You do need a **Jira Cloud** site (`https://your-site.atlassian.net`); Jira Serv
 
 ```
 cuadra/
-├─ backend/            FastAPI app, schema migrations and tests
+├─ backend/            FastAPI app in layers (controllers, services, repository, models, schemas), migrations and tests
 ├─ frontend/           React app
 ├─ packaging/          build.sh: builds the self-contained bundle of each system
 ├─ scripts/            get.* installers (attached to every release); windows/ and unix/ launchers
@@ -135,7 +137,7 @@ Click *Reload from Jira* after logging or fixing hours.
 
 ## Adding a language
 
-Copy `frontend/src/locales/en.tsx`, translate it and register it in `frontend/src/i18n.ts`; the build fails if a text is missing. Backend messages are in `tr("Spanish", "English")` calls and `backend/app/i18n.py`, which currently supports these two languages.
+Copy `frontend/src/locales/en.tsx`, translate it and register it in `frontend/src/i18n.ts`; the build fails if a text is missing. Backend messages are in `tr("Spanish", "English")` calls and `backend/app/utils/i18n.py`, which currently supports these two languages.
 
 ## Everyday commands
 
@@ -184,21 +186,20 @@ The [workflow](.github/workflows/release.yml) publishes the three bundles (`cuad
 
 ## Development
 
-Requirements: Python 3.13 and Node.js 22.
+Requirements: Python 3.13 and Node.js 22. If you do not have Python, [uv](https://docs.astral.sh/uv/) installs it for you.
+
+Development never touches an installed Cuadra: it uses its own database (`backend/data`, ignored by Git), other ports and a separate cookie jar (see below). Nothing here changes what a release publishes; only a `v*` tag does.
 
 **API** (http://localhost:8000):
 
 ```bash
 cd backend
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\Activate.ps1
-pip install -r requirements-dev.txt
-uvicorn app.main:app --reload --port 8000
+uv venv --python 3.13            # or: python -m venv .venv
+uv pip install -r requirements-dev.txt   # or: pip install -r requirements-dev.txt
+uv run uvicorn app.main:app --reload --port 8000
 ```
 
-In development the data goes to `backend/data` (ignored by Git), so it never touches the data of an installed Cuadra.
-
-**Web** (http://localhost:5173, proxies `/api` to port 8000):
+**Web** (proxies `/api` to port 8000), in another terminal:
 
 ```bash
 cd frontend
@@ -206,13 +207,19 @@ npm ci
 npm run dev
 ```
 
+Open **http://127.0.0.1:5173**, not `localhost`. The session cookie has the same name in every Cuadra and cookies ignore ports, so signing in on `localhost:5173` would sign you out of an installed Cuadra (which runs on `localhost:8737`).
+
 **Tests** (from `backend/`). They use a temporary data folder, so there is nothing to configure:
 
 ```bash
-python -m pytest
+uv run python -m pytest          # or: python -m pytest
 ```
 
-**Changing the data model:** add a numbered step to `MIGRATIONS` in `backend/app/migrations.py` and a test for it; never edit a published step. Users' data is migrated when the app starts.
+**Checking the built web served by the API** (as in an install, without building a bundle): run `npm run build` in `frontend/`, then start the API with `WEB_DIR=../frontend/dist` and a throwaway `DATA_DIR`.
+
+**Backend structure:** the API is layered (controllers -> services -> repository -> models). The folder map and the rules for adding code are in [CLAUDE.md](CLAUDE.md#backend-structure); `tests/test_architecture.py` checks the import rules. Lint with `uv run --with ruff ruff check app tests --select E,F,I --ignore E501`.
+
+**Changing the data model:** add a numbered step to `MIGRATIONS` in `backend/app/database/migrations.py` and a test for it; never edit a published step. Users' data is migrated when the app starts.
 
 **Building a bundle** (needs `curl`, `tar`, `zip` and Python 3.13): build the web with `npm run build` in `frontend/`, then run `bash packaging/build.sh linux-x64 dist`. The targets are `windows-x64`, `macos-arm64` and `linux-x64`.
 

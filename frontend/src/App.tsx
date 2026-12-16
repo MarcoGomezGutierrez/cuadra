@@ -4,12 +4,15 @@ import { api, type Settings } from './api'
 import { type Language, setLanguage, t, useLanguage } from './i18n'
 import LanguageSelect from './LanguageSelect'
 import Allocations from './pages/Allocations'
+import Attendance from './pages/Attendance'
+import Telework from './pages/Telework'
 import Config from './pages/Config'
 import HistoryPage from './pages/History'
 import Planning from './pages/Planning'
 import Projects from './pages/Projects'
 import Reports from './pages/Reports'
 import Tutorial from './pages/Tutorial'
+import { SyncBar, SyncProvider } from './SyncProvider'
 import { applyTheme } from './theme'
 import { Alert } from './ui'
 
@@ -51,8 +54,8 @@ async function saveLanguage(code: Language) {
 }
 
 const links = (): [string, [string, string][]][] => [
-  [t.nav.daily, [['/', t.nav.planning], ['/informes', t.nav.reports]]],
-  [t.nav.management, [['/proyectos', t.nav.projects], ['/asignaciones', t.nav.allocations], ['/historico', t.nav.history]]],
+  [t.nav.daily, [['/', t.nav.planning], ['/informes', t.nav.reports], ['/teletrabajo', t.nav.telework]]],
+  [t.nav.management, [['/proyectos', t.nav.projects], ['/asignaciones', t.nav.allocations], ['/fichajes', t.nav.attendance], ['/historico', t.nav.history]]],
   [t.nav.settings, [['/configuracion', t.nav.config], ['/tutorial', t.nav.tutorial]]],
 ]
 
@@ -84,6 +87,7 @@ export default function App() {
   if (!auth.logged_in) return <Login configured={auth.configured} onDone={check} onLanguage={choose} />
 
   return (
+    <SyncProvider>
     <div className="layout">
       <aside className="sidebar">
         <div className="brand"><img src="/favicon.svg" alt="" />Cuadra</div>
@@ -99,17 +103,21 @@ export default function App() {
         <button className="ghost" onClick={() => api('/auth/logout', 'POST').then(check)}>{t.nav.logout}</button>
       </aside>
       <main className="content">
+        <SyncBar />
         <Routes>
           <Route path="/" element={<Planning />} />
           <Route path="/informes" element={<Reports />} />
           <Route path="/proyectos" element={<Projects />} />
           <Route path="/asignaciones" element={<Allocations />} />
+          <Route path="/fichajes/:year?/:month?" element={<Attendance />} />
+          <Route path="/teletrabajo" element={<Telework />} />
           <Route path="/historico" element={<HistoryPage />} />
-          <Route path="/configuracion" element={<Config />} />
+          <Route path="/configuracion/:tab?" element={<Config />} />
           <Route path="/tutorial" element={<Tutorial />} />
           <Route path="*" element={<Planning />} />
         </Routes>
       </main>
     </div>
+    </SyncProvider>
   )
 }
