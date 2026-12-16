@@ -1,4 +1,4 @@
-import { type Dispatch, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SetStateAction, useRef, useState } from 'react'
+import { type Dispatch, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SetStateAction, useEffect, useRef, useState } from 'react'
 import { ApiError, api, type AttendanceDay, type AttendanceDetail, type AttendanceMonth, type CalendarRow, type DayEditBody, type SegmentBody, type SegmentChange } from '../api'
 import { hm, longDate, parse } from '../format'
 import { t } from '../i18n'
@@ -151,10 +151,10 @@ type EditActions = {
 type Actions = QuickActions & EditActions
 type RowActions = QuickActions & Partial<EditActions> // fuera del modo edición solo se cambia el tipo
 
-function SegmentRow({ d, p, win, locked, editing, act }: { d: DayRow; p: Part; win: ReturnType<typeof windowOf>; locked: boolean; editing: boolean; act: RowActions }) {
+function SegmentRow({ d, p, win, readOnly, editing, act }: { d: DayRow; p: Part; win: ReturnType<typeof windowOf>; readOnly: boolean; editing: boolean; act: RowActions }) {
   const scale = Math.min(Math.max(d.theoretical, d.worked, 60) * 1.15, 1440)
   const toggle = (c: Choice) => (
-    <button className={p.cls === c ? `on ${c}` : ''} aria-pressed={p.cls === c} disabled={locked} onClick={() => act.setClass(d, p, c)}>{t.attendance[c]}</button>
+    <button className={p.cls === c ? `on ${c}` : ''} aria-pressed={p.cls === c} onClick={() => act.setClass(d, p, c)}>{t.attendance[c]}</button>
   )
   return (
     <div className={`fseg ${p.cls}${editing ? ' editing' : ''}`}>
@@ -167,7 +167,7 @@ function SegmentRow({ d, p, win, locked, editing, act }: { d: DayRow; p: Part; w
       <strong className="fseg-min">{p.minutes ? hm(p.minutes) : ''}</strong>
       <span className="fseg-control">
         {p.pending && <span className="fseg-warn">⚠ {t.attendance.toConfirm}</span>}
-        <span className="seg-toggle" role="group" title={locked ? t.attendance.lockedHint : undefined}>{toggle('onsite')}{toggle('telework')}</span>
+        {!readOnly && <span className="seg-toggle" role="group">{toggle('onsite')}{toggle('telework')}</span>}
       </span>
     </div>
   )
@@ -200,9 +200,9 @@ function DayTools({ d, hasParts, act, onCancel, onSave }: { d: DayRow; hasParts:
   )
 }
 
-type ViewProps = { d: DayRow; locked: boolean; editing: boolean; act: RowActions; onEdit?: () => void; tools?: ReactNode }
+type ViewProps = { d: DayRow; readOnly: boolean; editing: boolean; act: RowActions; onEdit?: () => void; tools?: ReactNode }
 
-function DayView({ d, locked, editing, act, onEdit, tools }: ViewProps) {
+function DayView({ d, readOnly, editing, act, onEdit, tools }: ViewProps) {
   const free = d.kind !== 'none'
   const parts = free ? [] : partsOf(d)
   const win = windowOf(d)
@@ -213,11 +213,11 @@ function DayView({ d, locked, editing, act, onEdit, tools }: ViewProps) {
         {d.kind !== 'none' ? <span className={`badge kind-${d.kind}`}>{t.attendance.kinds[d.kind]}</span> : d.unclassified ? <span className="badge none" title={t.attendance.unclassifiedHelp}>{t.attendance.unclassified}</span> : <DayBar d={d} />}
         {free ? <span /> : <span className="fday-total"><strong>{hm(d.worked)}</strong> <span className="muted small">/ {hm(d.theoretical)}</span></span>}
         {free ? <span /> : <span className="small tone-under" title="Jira">{d.open ? t.attendance.open : d.jira > 0 && d.jira !== d.worked ? `Jira ${hm(d.jira)}` : ''}</span>}
-        {editing ? <span /> : <button onClick={onEdit}>{t.common.edit}</button>}
+        {editing || readOnly ? <span /> : <button onClick={onEdit}>{t.common.edit}</button>}
       </div>
       {parts.length > 0 && (
         <div className="fseg-list">
-          {parts.map((p) => <SegmentRow key={p.key} d={d} p={p} win={win} locked={locked} editing={editing} act={act} />)}
+          {parts.map((p) => <SegmentRow key={p.key} d={d} p={p} win={win} readOnly={readOnly} editing={editing} act={act} />)}
         </div>
       )}
       {tools}
@@ -284,23 +284,23 @@ function EditingDay({ d, onSave, onCancel }: { d: DayRow; onSave: (body: DayEdit
   const [act] = useState(() => draftActions(setDraft))
   const view = applyDraft(d, draft)
   const tools = <DayTools d={view} hasParts={view.kind === 'none' && partsOf(view).length > 0} act={act} onCancel={onCancel} onSave={() => onSave(bodyOf(d, view, draft))} />
-  return <DayView d={view} locked={false} editing act={act} tools={tools} />
+  return <DayView d={view} readOnly={false} editing act={act} tools={tools} />
 }
 
-type CardProps = { d: DayRow; locked: boolean; editing: boolean; act: QuickActions; onEdit: () => void; onSave: (body: DayEditBody) => void; onCancel: () => void }
+type CardProps = { d: DayRow; readOnly: boolean; editing: boolean; act: QuickActions; onEdit: () => void; onSave: (body: DayEditBody) => void; onCancel: () => void }
 
-function DayCard({ d, locked, editing, act, onEdit, onSave, onCancel }: CardProps) {
-  return editing ? <EditingDay d={d} onSave={onSave} onCancel={onCancel} /> : <DayView d={d} locked={locked} editing={false} act={act} onEdit={onEdit} />
+function DayCard({ d, readOnly, editing, act, onEdit, onSave, onCancel }: CardProps) {
+  return editing ? <EditingDay d={d} onSave={onSave} onCancel={onCancel} /> : <DayView d={d} readOnly={readOnly} editing={false} act={act} onEdit={onEdit} />
 }
 
-function Days({ detail, reload, onStale }: { detail: AttendanceDetail; reload: (data: AttendanceDetail) => void; onStale: () => void }) {
+type DaysProps = { detail: AttendanceDetail; readOnly: boolean; reload: (data: AttendanceDetail) => void; onStale: () => void }
+
+// Un mes validado solo se puede tocar con la edición habilitada (readOnly = false); un borrador siempre.
+function Days({ detail, readOnly, reload, onStale }: DaysProps) {
   const [editing, setEditing] = useState('')
-  const [asking, setAsking] = useState('') // día de un mes validado a la espera de confirmar que se quiere editar
-  const [confirmed, setConfirmed] = useState(false)
   const [error, setError] = useState('')
-  const validated = detail.status === 'validated'
   const base = `/attendance/months/${detail.id}`
-  const edit = (day: string) => (validated && !confirmed ? setAsking(day) : setEditing(day))
+  useEffect(() => { if (readOnly) setEditing('') }, [readOnly])
   // Si el mes, el día o el fichaje ya no existen (se cambió desde otra pantalla), se recarga en vez de enseñar el error.
   function fail(e: unknown) {
     if (e instanceof ApiError && e.status === 404) { setEditing(''); onStale() } else setError((e as Error).message)
@@ -346,23 +346,21 @@ function Days({ detail, reload, onStale }: { detail: AttendanceDetail; reload: (
       {detail.pending_days > 0 && (
         <div className="alert warning" role="status">
           <strong className="tone-under">⚠ {t.attendance.pendingTitle(detail.pending_days)}</strong> {t.attendance.pendingHelp}
-          <div className="row">
-            <button className="mode-onsite" disabled={validated} title={validated ? t.attendance.lockedHint : undefined} onClick={() => void resolve('onsite')}>{t.attendance.allPendingOnsite}</button>
-            <button className="mode-telework" disabled={validated} title={validated ? t.attendance.lockedHint : undefined} onClick={() => void resolve('telework')}>{t.attendance.allPendingTelework}</button>
-          </div>
+          {readOnly ? <p className="small">{t.attendance.enableEditHint}</p> : (
+            <div className="row">
+              <button className="mode-onsite" onClick={() => void resolve('onsite')}>{t.attendance.allPendingOnsite}</button>
+              <button className="mode-telework" onClick={() => void resolve('telework')}>{t.attendance.allPendingTelework}</button>
+            </div>
+          )}
         </div>
       )}
       <p className="muted small">{t.attendance.legendHelp}</p>
       <div className="fdays">
         {detail.day_rows.map((d) => (
-          <DayCard key={d.day} d={d} act={act} editing={editing === d.day} locked={validated && editing !== d.day}
-            onEdit={() => edit(d.day)} onCancel={() => setEditing('')} onSave={(body) => void save(d.day, body)} />
+          <DayCard key={d.day} d={d} act={act} editing={editing === d.day} readOnly={readOnly}
+            onEdit={() => setEditing(d.day)} onCancel={() => setEditing('')} onSave={(body) => void save(d.day, body)} />
         ))}
       </div>
-      {asking && (
-        <ConfirmDialog title={t.attendance.editValidatedTitle} text={t.attendance.editValidatedText} confirm={t.attendance.editValidatedConfirm} cancel={t.common.cancel}
-          onCancel={() => setAsking('')} onConfirm={() => { setConfirmed(true); setEditing(asking); setAsking('') }} />
-      )}
     </div>
   )
 }
@@ -476,6 +474,8 @@ type Props = { m: AttendanceMonth; update: boolean; onValidate: (choices: Record
 
 export default function MonthDetail({ m, update, onValidate, onDiscard, onStale }: Props) {
   const [choices, setChoices] = useState<Record<string, string>>({})
+  const [editMode, setEditMode] = useState(false) // solo un mes validado necesita habilitarla
+  const [asking, setAsking] = useState(false)
   const draft = m.status === 'draft'
   const { data, error, setData, reload } = useLoad(() => api<AttendanceDetail>(`/attendance/months/${m.id}`), [m.id])
   const s = data ?? m
@@ -488,13 +488,19 @@ export default function MonthDetail({ m, update, onValidate, onDiscard, onStale 
           {s.unclassified_days > 0 && <> <span className="badge none" title={t.attendance.unclassifiedHelp}>{t.attendance.unclassifiedBadge(s.unclassified_days)}</span></>}
           {s.pending_days > 0 && <> <span className="badge pending" title={t.attendance.pendingHelp}>⚠ {t.attendance.pendingBadge(s.pending_days)}</span></>}
         </h2>
-        <button type="button" className="danger trash" onClick={onDiscard}>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M6 6l1 14h10l1-14" /><path d="M10 11v6M14 11v6" />
-          </svg>
-          {draft ? t.attendance.discard : t.common.delete}
-        </button>
+        <div className="row">
+          {!draft && (editMode
+            ? <button type="button" onClick={() => setEditMode(false)}>{t.attendance.finishEdit}</button>
+            : <button type="button" className="primary" onClick={() => setAsking(true)}>{t.attendance.enableEdit}</button>)}
+          <button type="button" className="danger trash" onClick={onDiscard}>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M6 6l1 14h10l1-14" /><path d="M10 11v6M14 11v6" />
+            </svg>
+            {draft ? t.attendance.discard : t.common.delete}
+          </button>
+        </div>
       </div>
+      {!draft && editMode && <div className="alert info" role="status">{t.attendance.editEnabledNote}</div>}
       <p className="muted small">
         {t.attendance.period(longDate(m.period_start), longDate(m.period_end))}
         {m.generated_at && <> · {t.attendance.generated(new Date(m.generated_at).toLocaleString(t.locale))}</>}
@@ -502,11 +508,15 @@ export default function MonthDetail({ m, update, onValidate, onDiscard, onStale 
       <Summary s={s} />
       {draft && <div className="row end"><button className="primary" onClick={() => onValidate(choices)}>{t.attendance.validate}</button></div>}
       <Alert>{error}</Alert>
+      {asking && (
+        <ConfirmDialog title={t.attendance.editValidatedTitle} text={t.attendance.editValidatedText} confirm={t.attendance.editValidatedConfirm} cancel={t.common.cancel}
+          onCancel={() => setAsking(false)} onConfirm={() => { setEditMode(true); setAsking(false) }} />
+      )}
       {data && (
         <div className="stack">
           {draft && <Changes detail={data} />}
           {draft && <CalendarDiff rows={data.calendar} choices={choices} setChoices={setChoices} />}
-          <Days detail={data} reload={setData} onStale={() => { void reload(); onStale() }} />
+          <Days detail={data} readOnly={!draft && !editMode} reload={setData} onStale={() => { void reload(); onStale() }} />
           <Compare detail={data} />
         </div>
       )}
