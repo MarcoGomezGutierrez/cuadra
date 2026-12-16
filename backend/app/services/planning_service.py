@@ -7,9 +7,14 @@ from sqlalchemy.orm import Session
 
 from app.exceptions import AppError
 from app.models import Project
-from app.repository import calendar_repository, project_repository, worklog_repository
+from app.repository import (
+    attendance_repository,
+    calendar_repository,
+    project_repository,
+    worklog_repository,
+)
 from app.repository import setting_repository as settings
-from app.services import engine
+from app.services import engine, sesame_check_engine
 from app.utils.i18n import tr
 
 
@@ -44,19 +49,41 @@ class Snapshot:
         s = self.last_sync
         return None if s is None else {"at": s.at.isoformat(), "ok": s.ok, "message": s.message}
 
-    def other_breakdown(self, start: date, end: date) -> list[dict]:
+    @staticmethod
+    def tally(worklogs) -> list[dict]:
+        """Horas por tarea (de más a menos) de unos worklogs."""
         totals: dict[tuple[str, str], float] = defaultdict(float)
+        for w in worklogs:
+            totals[(w.issue_key, w.issue_summary)] += w.seconds / 60
+        return [{"key": k, "summary": s, "minutes": round(m)} for (k, s), m in sorted(totals.items(), key=lambda x: -x[1])]
+
+    def other_breakdown(self, start: date, end: date) -> list[dict]:
+        """Horas fuera de los proyectos: un bloque por proyecto de Jira, con el desglose de sus tareas."""
+        groups: dict[tuple[str, str], list] = defaultdict(list)
         for w in self.worklogs:
             if w.project_id is None and start <= w.day <= end:
-                totals[(w.jira_project_key, w.jira_project_name)] += w.seconds / 60
-        return [{"key": k, "name": n, "minutes": round(m)} for (k, n), m in sorted(totals.items(), key=lambda x: -x[1])]
+                groups[(w.jira_project_key, w.jira_project_name)].append(w)
+        rows = [{"key": k, "name": n, "minutes": round(sum(w.seconds for w in ws) / 60), "issues": self.tally(ws)}
+                for (k, n), ws in groups.items()]
+        return sorted(rows, key=lambda r: -r["minutes"])
 
     def issues(self, start: date, end: date, project_id: int | None) -> list[dict]:
-        totals: dict[tuple[str, str], float] = defaultdict(float)
-        for w in self.worklogs:
-            if w.project_id == project_id and start <= w.day <= end:
-                totals[(w.issue_key, w.issue_summary)] += w.seconds / 60
-        return [{"key": k, "summary": s, "minutes": round(m)} for (k, s), m in sorted(totals.items(), key=lambda x: -x[1])]
+        return self.tally(w for w in self.worklogs if w.project_id == project_id and start <= w.day <= end)
+
+    def sesame_check(self, per_day: dict[date, float], since: date, until: date) -> dict | None:
+        """Jira frente a los fichajes validados de Sesame, día a día. None si no hay ningún mes validado en el rango."""
+        sesame: dict[date, int] = {}
+        for month in attendance_repository.validated_months_between(self.db, since, until):
+            worked = {d.day: d for d in month.days}
+            for day in engine.days(max(month.period_start, since), min(month.period_end, until)):
+                row = worked.get(day)
+                if row is None or not row.open:  # un día sin cerrar no tiene un total fiable
+                    sesame[day] = row.worked_minutes if row is not None and row.kind == "none" else 0
+        if not sesame:
+            return None
+        cfg = settings.read(self.db, "sesame_check")
+        return {**sesame_check_engine.compare(sesame, per_day, cfg["adjustments"], cfg["threshold_minutes"]),
+                "clockwork_url": cfg["clockwork_url"]}
 
     def workday_balance(self, today: date) -> dict | None:
         """Horas imputadas (todas, también las internas) frente a la jornada, del 1 de enero hasta ayer.
@@ -101,6 +128,7 @@ class Snapshot:
             "balance": round(running), "adjustment": adjusted, "months": months,
             "days_left": len(remaining), "next_week": next_week,
             "per_day": round(-running / len(remaining)) if remaining else None,
+            "sesame": self.sesame_check(per_day, since, until),
         }
 
     def week(self, ref: date, today: date) -> dict:
@@ -146,7 +174,7 @@ class Snapshot:
 
         shown = {p.id for p in active}
         hidden = [{"key": f"cuadra-{p.id}", "name": f"{p.name} " + tr("(finalizado)", "(finished)"),
-                   "minutes": round(engine.logged(self.data[p.id], start, end))}
+                   "minutes": round(engine.logged(self.data[p.id], start, end)), "issues": self.issues(start, end, p.id)}
                   for p in self.projects if p.id not in shown and engine.logged(self.data[p.id], start, end)]
         others = self.other_breakdown(start, end) + hidden
         total = sum(w.seconds / 60 for w in self.worklogs if start <= w.day <= end)

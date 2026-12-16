@@ -9,6 +9,7 @@ from app.schemas.settings import (
     JiraIn,
     Planning,
     Preferences,
+    SesameCheckIn,
     Workday,
 )
 from app.utils import crypto
@@ -18,6 +19,7 @@ from app.utils.i18n import tr
 def current(db: Session) -> dict:
     j = settings.read(db, "jira")
     c = settings.read(db, "calendar")
+    check = settings.read(db, "sesame_check")
     return {
         "workday": settings.read(db, "workday"),
         "planning": settings.read(db, "planning"),
@@ -25,6 +27,7 @@ def current(db: Session) -> dict:
         "jira": {"base_url": j["base_url"], "email": j["email"], "has_token": bool(j["token"]),
                  "account_name": j["account_name"]},
         "calendar": {"has_url": bool(c["url"]), "keywords": c["keywords"]},
+        "sesame_check": {"threshold_minutes": check["threshold_minutes"], "clockwork_url": check["clockwork_url"]},
     }
 
 
@@ -62,12 +65,19 @@ def save_jira(db: Session, body: JiraIn) -> dict:
     return current(db)
 
 
-def save_balance_adjustment(db: Session, month: str, body: BalanceAdjustment) -> None:
-    """Corrige el balance de jornada de un mes (horas mal imputadas que ya no se pueden cambiar en Jira)."""
-    adjustments = dict(settings.read(db, "balance")["adjustments"])
+def save_sesame_check(db: Session, body: SesameCheckIn) -> dict:
+    settings.write(db, "sesame_check", body.model_dump())
+    db.commit()
+    return current(db)
+
+
+def save_balance_adjustment(db: Session, month: str, body: BalanceAdjustment, key: str = "balance") -> None:
+    """Corrige el balance de un mes (horas mal imputadas que ya no se pueden cambiar en Jira).
+    key: "balance" (jornada) o "sesame_check" (comparación con los fichajes), cada uno con sus ajustes."""
+    adjustments = dict(settings.read(db, key)["adjustments"])
     if body.minutes:
         adjustments[month] = {"minutes": body.minutes, "note": body.note.strip()}
     else:
         adjustments.pop(month, None)
-    settings.write(db, "balance", {"adjustments": adjustments})
+    settings.write(db, key, {"adjustments": adjustments})
     db.commit()

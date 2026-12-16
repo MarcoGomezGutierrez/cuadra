@@ -7,7 +7,18 @@ import { Alert } from '../ui'
 type DayOff = CalendarData['days_off'][number]
 type Props = { days: DayOff[]; onChange: (data: CalendarData) => void }
 
-const KINDS = ['vacation', 'holiday', 'absence'] as const
+const KINDS = ['vacation', 'holiday', 'absence', 'compensation'] as const
+const isLinked = (origin: string) => origin !== 'manual' && origin !== 'calendar'
+/** Cadena de dos eslabones entrelazados: marca un día vinculado con el proveedor de fichajes. */
+const LinkedIcon = ({ legend = false }: { legend?: boolean }) => (
+  <svg className={legend ? 'linked-icon in-legend' : 'linked-icon'} viewBox="0 0 24 24" aria-hidden="true">
+    <g transform="rotate(-45 12 12)">
+      <rect x="0.8" y="7.6" width="12.4" height="8.8" rx="4.4" />
+      <rect x="10.8" y="7.6" width="12.4" height="8.8" rx="4.4" />
+    </g>
+  </svg>
+)
+const providerName = (origin: string) => origin.charAt(0).toUpperCase() + origin.slice(1)
 
 const isWeekend = (day: string) => [0, 6].includes(parse(day).getDay())
 
@@ -90,12 +101,14 @@ export default function YearCalendar({ days, onChange }: Props) {
   function cell(day: string, number: number) {
     const off = byDay.get(day)
     const selected = start !== '' && day >= from && day <= to
-    const classes = ['cal-day', isWeekend(day) && 'weekend', off && `off ${off.kind}`, off && off.fraction < 1 && 'half', selected && 'selected', day === today && 'today-mark']
-    const label = longDate(day) + (off ? ` · ${t.calendar.kinds[off.kind]}${off.fraction < 1 ? ` ${t.calendar.half}` : ''}${off.name ? ` · ${off.name}` : ''}` : '')
+    const linked = off && isLinked(off.origin)
+    const classes = ['cal-day', isWeekend(day) && 'weekend', off && `off ${off.kind}`, off && off.fraction < 1 && 'half', selected && 'selected', day === today && 'today-mark', linked && 'linked']
+    const label = longDate(day) + (off ? ` · ${t.calendar.kinds[off.kind]}${off.fraction < 1 ? ` ${t.calendar.half}` : ''}${off.name ? ` · ${off.name}` : ''}${linked ? ` · ${t.calendar.linked(providerName(off.origin))}` : ''}` : '')
     return (
       <button type="button" key={day} className={classes.filter(Boolean).join(' ')} title={label} aria-label={label} aria-pressed={selected}
         onClick={() => pick(day)} onMouseEnter={() => start && !end && setHover(day)}>
         {number}
+        {linked && <LinkedIcon />}
       </button>
     )
   }
@@ -114,6 +127,7 @@ export default function YearCalendar({ days, onChange }: Props) {
       <div className="legend">
         {KINDS.map((kind) => <span key={kind}><i className={`swatch ${kind}`} />{t.calendar.kinds[kind]}: <strong>{t.calendar.days(total(kind))}</strong></span>)}
         <span><i className="swatch vacation half" />{t.calendar.halfDay}</span>
+        {days.some((d) => isLinked(d.origin)) && <span><LinkedIcon legend />{t.calendar.linkedLegend}</span>}
       </div>
       <div className="year">
         {t.calendar.months.map((month, m) => {

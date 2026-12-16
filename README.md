@@ -49,6 +49,8 @@ You do need a **Jira Cloud** site (`https://your-site.atlassian.net`); Jira Serv
 - Configurable working week, special periods (for example, shorter summer days) and a yearly calendar for holidays, vacations and absences.
 - History of finished projects, light and dark themes, English and Spanish.
 - Read-only access to Jira: Cuadra never writes to it.
+- Attendance import: load the monthly "time worked" PDF of your time-clock app (Sesame for now), review and fix each month as a draft, compare it with your calendar and with Jira, and validate it. Holidays and vacations from the PDF are linked to the calendar. The PDF is read on your computer; your name and ID are never stored.
+- Telework: the share of your worked hours done from home in a moving window, against a target you define in phases, with a recommendation of how to split today between onsite and telework.
 
 ## Tech stack
 

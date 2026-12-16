@@ -45,3 +45,7 @@ def delete_days_off_by_origin(db: Session, origin: str) -> None:
 
 def days_with_day_off(db: Session) -> set[date]:
     return set(db.scalars(select(DayOff.day)))
+
+
+def days_off_between(db: Session, start: date, end: date) -> list[DayOff]:
+    return list(db.scalars(select(DayOff).where(DayOff.day >= start, DayOff.day <= end)))

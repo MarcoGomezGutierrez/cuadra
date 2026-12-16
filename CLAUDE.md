@@ -55,7 +55,7 @@ The API is layered: **controllers -> services -> repository -> models**, with sc
 | `schemas/` | Pydantic input validation, one file per domain; messages with `tr(es, en)` | Database access, FastAPI, services |
 | `repository/` | Every query of the database (`<domain>_repository.py`), plain functions that receive the session | `commit()`, business rules, FastAPI |
 | `services/` | Business logic and use cases (`<domain>_service.py`), pure calculation in `engine.py`. Owns the transaction (`db.commit()`), returns dicts or dataclasses | FastAPI or HTTP types, raising `HTTPException` |
-| `integrations/` | Clients and parsers of external systems (Jira, ICS, future time-clock importers) | Database, FastAPI, business rules |
+| `integrations/` | Clients and parsers of external systems (Jira, ICS). One subfolder per family, e.g. `attendance/` with one importer per time-clock provider that returns the common `ParsedMonth` (see `docs/attendance-import.md`) | Database, FastAPI, business rules |
 | `controllers/` | HTTP routes only (`<domain>_controller.py`): validate with a schema, call one service, return its result. `dependencies.py` holds the FastAPI dependencies | Queries, business rules, `commit()` |
 | `middleware/` | Request and response middleware | Routes |
 | `utils/`, `constants/` | Small shared helpers (`tr`, dates, crypto) and shared values | Domain logic |
@@ -80,6 +80,7 @@ Rules:
 - F. `scripts/get.ps1` runs through `iex`: keep it ASCII only and without BOM. The placeholders `__VERSION__` and `__REPO__` in `get.ps1` and `get.sh` are stamped by the release workflow. Keep `scripts/windows` and `scripts/unix` in step.
 - G. Create and push a version tag only when the user asks, after the tests, the frontend build and the installers have been validated.
 - H. Branches: work in a branch created from `develop` and open a pull request into `develop`; merge with a merge commit, never squash. `main` does not change during development: it is updated only when a version is published, with one pull request from `develop` (the `pr-source` check rejects any other source) and then the `v*` tag is created on `main`. Users never run `develop` or `main`, they only get tags. Only the owner merges (rulesets `protect-develop` and `protect-main`); never open a pull request into `main`, merge one or change a ruleset without being asked.
+- I. Never commit before the owner has validated the behaviour in the browser. Do not commit per change: develop the whole piece of work, let the owner try it, and only when they approve split it into topic commits. If two pieces touch the same files, finish and validate one before starting the next. Starting the servers for the owner to test is fine; committing is not.
 
 ## Checks
 - Backend, from `backend/`: `python -m pytest` (`uv run python -m pytest` if Python is not installed). The tests use a temporary data folder and never touch real data.

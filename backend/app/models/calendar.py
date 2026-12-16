@@ -20,7 +20,7 @@ class DayOff(Base):
     __table_args__ = (UniqueConstraint("day"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     day: Mapped[date]
-    kind: Mapped[str] = mapped_column(String(10))  # holiday | vacation | absence
+    kind: Mapped[str] = mapped_column(String(12))  # holiday | vacation | absence | compensation
     name: Mapped[str] = mapped_column(String(120), default="")
     fraction: Mapped[float] = mapped_column(default=1.0)
-    origin: Mapped[str] = mapped_column(String(10), default="manual")  # manual | calendar
+    origin: Mapped[str] = mapped_column(String(10), default="manual")  # manual | calendar | id del proveedor (sesame)

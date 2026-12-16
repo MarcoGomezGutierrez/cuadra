@@ -34,6 +34,18 @@ class BalanceAdjustment(BaseModel):
     note: str = Field(default="", max_length=200)
 
 
+class SesameCheckIn(BaseModel):
+    threshold_minutes: int = Field(ge=0, le=240)
+    clockwork_url: str = Field(default="", max_length=500)
+
+    @model_validator(mode="after")
+    def web_address(self):
+        self.clockwork_url = self.clockwork_url.strip()
+        if self.clockwork_url and not self.clockwork_url.startswith("https://"):
+            raise ValueError(tr("El enlace de Clockwork debe empezar por https://", "The Clockwork link must start with https://"))
+        return self
+
+
 class JiraIn(BaseModel):
     base_url: str
     email: str = Field(min_length=3, max_length=200)

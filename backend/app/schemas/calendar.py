@@ -23,7 +23,7 @@ class PeriodIn(BaseModel):
 class DaysOffIn(BaseModel):
     start_date: date
     end_date: date
-    kind: Literal["holiday", "vacation", "absence"]
+    kind: Literal["holiday", "vacation", "absence", "compensation"]
     name: str = Field(default="", max_length=120)
     fraction: Literal[0.5, 1.0] = 1.0
 

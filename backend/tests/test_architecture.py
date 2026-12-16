@@ -30,7 +30,7 @@ def imports(path: Path) -> set[str]:
 
 def violations(layer: str) -> list[str]:
     bad = []
-    for path in sorted((APP / layer).glob("*.py")):
+    for path in sorted((APP / layer).rglob("*.py")):
         for name in imports(path):
             if any(name == f or name.startswith(f + ".") for f in FORBIDDEN[layer]):
                 bad.append(f"{path.relative_to(APP)} imports {name}")

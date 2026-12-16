@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import type { Issue, Other, Status } from './api'
 import { hm } from './format'
 import { language, t } from './i18n'
@@ -24,6 +24,27 @@ export function useLoad<T>(loader: () => Promise<T>, deps: unknown[]) {
 export const Alert = ({ kind = 'error', children }: { kind?: 'error' | 'info' | 'success'; children: ReactNode }) =>
   children ? <div className={`alert ${kind}`} role={kind === 'error' ? 'alert' : 'status'}>{children}</div> : null
 
+/** Segundos que dura un aviso pasajero: el de éxito o informativo, y el de error (más largo, para dar tiempo a leerlo). */
+export const NOTICE_SECONDS = 5
+export const ERROR_NOTICE_SECONDS = 10
+
+// Aviso que se puede cerrar y, si se da una duración, se cierra solo con una barra que cuenta el tiempo.
+export function Dismissible({ kind = 'info', seconds, onClose, children }: { kind?: 'error' | 'info' | 'success'; seconds?: number; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    if (!seconds) return
+    const timer = window.setTimeout(onClose, seconds * 1000)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seconds])
+  return (
+    <div className={`alert ${kind} dismissible`} role={kind === 'error' ? 'alert' : 'status'}>
+      <div className="alert-body">{children}</div>
+      <button type="button" className="alert-close" aria-label={t.common.close} title={t.common.close} onClick={onClose}>×</button>
+      {seconds && <span className="alert-timer" style={{ animationDuration: `${seconds}s` }} />}
+    </div>
+  )
+}
+
 export const Page = ({ title, subtitle, actions, children }: { title: string; subtitle?: string; actions?: ReactNode; children: ReactNode }) => (
   <>
     <header className="page-head">
@@ -37,11 +58,28 @@ export const Page = ({ title, subtitle, actions, children }: { title: string; su
   </>
 )
 
-type KpiProps = { label: string; value: string; hint?: string; tone?: Status; open?: boolean; onClick?: () => void }
+/** Ayuda de un indicador: una frase y, debajo, los puntos que hay que saber, cada uno con su término en negrita. */
+export type Tip = { lead: string; points?: { term: string; text: string }[]; foot?: string }
 
-export const Kpi = ({ label, value, hint, tone, open, onClick }: KpiProps) => {
+export function TipBody({ tip }: { tip: string | Tip }) {
+  if (typeof tip === 'string') return <>{tip}</>
+  return (
+    <>
+      <strong className="tip-lead">{tip.lead}</strong>
+      {tip.points && <ul className="tip-list">{tip.points.map((p) => <li key={p.term}><b>{p.term}</b><span>{p.text}</span></li>)}</ul>}
+      {tip.foot && <em className="tip-foot">{tip.foot}</em>}
+    </>
+  )
+}
+
+type KpiProps = { label: string; value: string; hint?: string; tip?: string | Tip; tone?: Status; open?: boolean; onClick?: () => void }
+
+export const Kpi = ({ label, value, hint, tip, tone, open, onClick }: KpiProps) => {
   const body = <>
-    <span className="muted">{label}</span>
+    <span className="kpi-head">
+      <span className="muted">{label}</span>
+      {tip && <span className="pk-info" tabIndex={0} role="img" aria-label={t.planning.kpis.info}>ⓘ<span className="pk-tip" role="tooltip"><TipBody tip={tip} /></span></span>}
+    </span>
     <strong className={tone ? `tone-${tone}` : ''}>{value}</strong>
     {hint && <small className="muted">{hint}</small>}
   </>
@@ -52,12 +90,37 @@ export const Kpi = ({ label, value, hint, tone, open, onClick }: KpiProps) => {
 }
 
 /** Diálogo de confirmación: seguir adelante (confirm) o quedarse (cancel, también con Escape). */
-export function ConfirmDialog({ title, text, confirm, cancel, onConfirm, onCancel }: { title: string; text: string; confirm: string; cancel: string; onConfirm: () => void; onCancel: () => void }) {
+/** Cierra con Escape. */
+export function useEscape(onClose: () => void) {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancel() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onCancel])
+  }, [onClose])
+}
+
+/** Ventana con información: se cierra con el botón, con Escape o pulsando fuera. */
+/** extra: acciones secundarias del pie, a la izquierda y a la altura del botón de cerrar. */
+export function Modal({ title, close, onClose, extra, children }: { title: string; close: string; onClose: () => void; extra?: ReactNode; children: ReactNode }) {
+  useEscape(onClose)
+  const closeButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => closeButton.current?.focus({ preventScroll: true }), [])  // sin saltar al final de una ventana larga
+  return (
+    <div className="overlay center" role="presentation" onClick={onClose}>
+      <div className="card stack dialog wide" role="dialog" aria-modal="true" aria-labelledby="modal-title" onClick={(e) => e.stopPropagation()}>
+        <h2 id="modal-title">{title}</h2>
+        {children}
+        <div className={`row ${extra ? 'between' : 'end'}`}>
+          {extra}
+          <button type="button" className="primary" ref={closeButton} onClick={onClose}>{close}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function ConfirmDialog({ title, text, confirm, cancel, onConfirm, onCancel }: { title: string; text: string; confirm: string; cancel: string; onConfirm: () => void; onCancel: () => void }) {
+  useEscape(onCancel)
   return (
     <div className="overlay center" role="presentation">
       <div className="card stack dialog" role="alertdialog" aria-modal="true" aria-labelledby="dialog-title">
@@ -89,8 +152,8 @@ export const Dot = ({ color }: { color: string }) => <span className="dot" style
 
 export const issueUrl = (base: string, key: string) => `${base}/browse/${key}`
 
-/** Horas fuera de los proyectos: una fila por origen, con su peso sobre el total y el total al pie. */
-export function OtherHours({ items, empty }: { items: Other[]; empty: string }) {
+/** Horas fuera de los proyectos: un bloque por proyecto de Jira con el desglose de sus tarjetas y el total al pie. */
+export function OtherHours({ items, base, empty }: { items: Other[]; base: string; empty: string }) {
   if (items.length === 0) return <p className="muted">{empty}</p>
   const sorted = [...items].sort((a, b) => b.minutes - a.minutes)
   const total = sorted.reduce((a, o) => a + o.minutes, 0)
@@ -109,6 +172,18 @@ export function OtherHours({ items, empty }: { items: Other[]; empty: string }) 
             <div className="hours-track" aria-hidden="true">
               <div style={{ width: `${total ? (o.minutes / total) * 100 : 0}%` }} />
             </div>
+            {o.issues.length > 0 && (
+              <ul className="issue-list nested">
+                {o.issues.map((i) => (
+                  <li key={i.key}>
+                    {base ? <a className="issue-key" href={issueUrl(base, i.key)} target="_blank" rel="noreferrer">{i.key}</a> : <span className="issue-key">{i.key}</span>}
+                    <span className="issue-summary" title={i.summary}>{i.summary}</span>
+                    <strong className="hours-value">{hm(i.minutes)}</strong>
+                    <div className="hours-track" aria-hidden="true"><div style={{ width: `${o.minutes ? (i.minutes / o.minutes) * 100 : 0}%` }} /></div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </li>
         )
       })}

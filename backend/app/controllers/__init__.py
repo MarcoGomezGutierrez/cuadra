@@ -5,12 +5,14 @@ Un controlador nuevo se añade en este fichero, no en main.py.
 from fastapi import APIRouter
 
 from app.controllers import (
+    attendance_controller,
     auth_controller,
     calendar_controller,
     health_controller,
     planning_controller,
     project_controller,
     settings_controller,
+    telework_controller,
 )
 
 routers: list[APIRouter] = [
@@ -21,4 +23,6 @@ routers: list[APIRouter] = [
     planning_controller.router,
     settings_controller.router,
     calendar_controller.router,
+    attendance_controller.router,
+    telework_controller.router,
 ]

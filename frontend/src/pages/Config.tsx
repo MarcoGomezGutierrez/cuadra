@@ -1,10 +1,11 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { useBlocker } from 'react-router-dom'
+import { Navigate, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { api, type CalendarData, type Settings } from '../api'
 import { clock, longDate, toMinutes } from '../format'
 import { LANGUAGES, type Language, language, setLanguage, t } from '../i18n'
 import { applyTheme } from '../theme'
-import { Alert, ConfirmDialog, Page, useLoad } from '../ui'
+import { Alert, ConfirmDialog, Dismissible, ERROR_NOTICE_SECONDS, NOTICE_SECONDS, Page, useLoad } from '../ui'
+import TeleworkTab from './TeleworkConfig'
 import YearCalendar from './YearCalendar'
 
 type Notify = (kind: 'error' | 'success', text: string) => void
@@ -133,7 +134,11 @@ function DaysOffTab({ settings, onChange, notify }: Props) {
   )
 }
 
-function PlanningTab({ settings, onChange, notify }: Props) {
+function PlanningTab(props: Props) {
+  return <><RecommendationsForm {...props} /><SesameCheckForm {...props} /></>
+}
+
+function RecommendationsForm({ settings, onChange, notify }: Props) {
   const [form, setForm] = useState(settings.planning)
   const field = (key: keyof Settings['planning'], label: string, help: string, max: number) => (
     <label>{label}<input type="number" min={0} max={max} value={form[key]} onChange={(e) => setForm({ ...form, [key]: Number(e.target.value) })} /><small className="muted">{help}</small></label>
@@ -144,6 +149,25 @@ function PlanningTab({ settings, onChange, notify }: Props) {
       {field('max_shift_pct', t.config.planning.shift, t.config.planning.shiftHelp, 100)}
       {field('max_extra_minutes', t.config.planning.overtime, t.config.planning.overtimeHelp, 1200)}
       {field('under_pct', t.config.planning.under, t.config.planning.underHelp, 100)}
+      <button className="primary">{t.common.save}</button>
+    </form>
+  )
+}
+
+function SesameCheckForm({ settings, onChange, notify }: Props) {
+  const c = t.config.sesameCheck
+  const [form, setForm] = useState(settings.sesame_check)
+  return (
+    <form className="card stack" onSubmit={(e) => { e.preventDefault(); void attempt(notify, async () => onChange(await api<Settings>('/settings/sesame-check', 'PUT', form))) }}>
+      <h2>{c.title}</h2>
+      <label>{c.threshold}
+        <input type="number" min={0} max={240} value={form.threshold_minutes} onChange={(e) => setForm({ ...form, threshold_minutes: Number(e.target.value) })} />
+        <small className="muted">{c.thresholdHelp}</small>
+      </label>
+      <label>{c.clockwork}
+        <input type="url" placeholder="https://" value={form.clockwork_url} onChange={(e) => setForm({ ...form, clockwork_url: e.target.value })} />
+        <small className="muted">{c.clockworkHelp}</small>
+      </label>
       <button className="primary">{t.common.save}</button>
     </form>
   )
@@ -190,33 +214,43 @@ function SecurityTab({ notify }: Props) {
   )
 }
 
-const TABS = { jira: JiraTab, workday: WorkdayTab, days: DaysOffTab, planning: PlanningTab, preferences: PreferencesTab, security: SecurityTab } as const
+const TABS = { jira: JiraTab, workday: WorkdayTab, days: DaysOffTab, planning: PlanningTab, telework: TeleworkTab, preferences: PreferencesTab, security: SecurityTab } as const
+
+/** Cada pestaña tiene su dirección (/configuracion/jira…): se puede enlazar y sobrevive a recargar la página. */
+const SLUGS = { jira: 'jira', workday: 'jornada', days: 'dias', planning: 'planificacion', telework: 'teletrabajo', preferences: 'preferencias', security: 'seguridad' } as const
+const tabOf = (slug?: string) => (Object.keys(SLUGS) as (keyof typeof TABS)[]).find((key) => SLUGS[key] === slug)
 
 export default function Config() {
+  const { tab: slug } = useParams()
+  const navigate = useNavigate()
+  const tab = tabOf(slug) ?? 'jira'
   const { data, error, setData } = useLoad(() => api<Settings>('/settings'), [])
-  const [tab, setTab] = useState<keyof typeof TABS>('jira')
-  const [message, setMessage] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
+  const [message, setMessage] = useState<{ id: number; kind: 'error' | 'success'; text: string } | null>(null)
   const Current = TABS[tab]
   const [dirty, setDirty] = useState(false)
   const [wantedTab, setWantedTab] = useState<keyof typeof TABS | null>(null)
   // Navegar a otra pantalla con cambios sin guardar pide confirmación.
-  const blocker = useBlocker(dirty)
+  // Cambiar de pestaña tiene su propio aviso: el bloqueo solo salta al salir de Configuración.
+  const blocker = useBlocker(({ nextLocation }) => dirty && !nextLocation.pathname.startsWith('/configuracion'))
   useEffect(() => {
     if (!dirty) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
-  const go = (key: keyof typeof TABS) => { setTab(key); setMessage(null) }
+  const go = (key: keyof typeof TABS) => { setDirty(false); setMessage(null); navigate(`/configuracion/${SLUGS[key]}`) }
   const asking = blocker.state === 'blocked' || wantedTab !== null
+  if (slug && !tabOf(slug)) return <Navigate to="/configuracion" replace />
   return (
     <Page title={t.config.title}>
       <div className="tabs">
         {(Object.keys(TABS) as (keyof typeof TABS)[]).map((key) => <button key={key} className={tab === key ? 'primary' : ''} onClick={() => (dirty && key !== tab ? setWantedTab(key) : go(key))}>{t.config.tabs[key]}</button>)}
       </div>
       <Alert>{error}</Alert>
-      <Alert kind={message?.kind}>{message?.text}</Alert>
-      {data && <Current settings={data} onChange={setData} onDirty={setDirty} notify={(kind, text) => setMessage({ kind, text })} />}
+      {message && (
+        <Dismissible key={message.id} kind={message.kind} seconds={message.kind === 'error' ? ERROR_NOTICE_SECONDS : NOTICE_SECONDS} onClose={() => setMessage(null)}>{message.text}</Dismissible>
+      )}
+      {data && <Current settings={data} onChange={setData} onDirty={setDirty} notify={(kind, text) => setMessage({ id: Date.now(), kind, text })} />}
       {asking && (
         <ConfirmDialog
           title={t.config.preferences.unsavedTitle} text={t.config.preferences.unsavedText}

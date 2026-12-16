@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, type Phase, type Project, type SourceKind } from '../api'
 import { iso, longDate } from '../format'
 import { t } from '../i18n'
-import { Alert, Dot, Page, useLoad } from '../ui'
+import { Alert, Dismissible, Dot, NOTICE_SECONDS, Page, useLoad } from '../ui'
 
 const empty = (): Project => ({
   name: '', color: '#0b5fff', active: true,
@@ -107,7 +107,7 @@ export default function Projects() {
   return (
     <Page title={t.projects.title} subtitle={t.projects.subtitle} actions={<button className="primary" onClick={() => setEditing(empty())}>{t.projects.new}</button>}>
       <Alert>{error}</Alert>
-      <Alert kind="info">{notice}</Alert>
+      {notice && <Dismissible key={notice} kind="info" seconds={NOTICE_SECONDS} onClose={() => setNotice('')}>{notice}</Dismissible>}
       <div className="cards">
         {active.map((p) => {
           const today = iso(new Date())
