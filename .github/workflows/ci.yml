@@ -72,18 +72,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            bundle: cuadra-linux-x64.tar.gz
-          - os: macos-latest
-            bundle: cuadra-macos-arm64.tar.gz
-          - os: windows-latest
-            bundle: cuadra-windows-x64.zip
+        # GitHub often has no macOS arm64 runner free and the job waits 15 minutes for nothing. So macOS is only tried where it
+        # must pass: the tag of a real version (rule 25) and a manual run. Pull requests, branches and pre-releases skip it.
+        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' || (startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-')) && '[{"os":"ubuntu-latest","bundle":"cuadra-linux-x64.tar.gz"},{"os":"macos-latest","bundle":"cuadra-macos-arm64.tar.gz"},{"os":"windows-latest","bundle":"cuadra-windows-x64.zip"}]' || '[{"os":"ubuntu-latest","bundle":"cuadra-linux-x64.tar.gz"},{"os":"windows-latest","bundle":"cuadra-windows-x64.zip"}]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10  # without a runner the job would wait 15 minutes before it is cancelled
-    # GitHub often has no macOS arm64 runner free: outside a version tag that must not block a pull request.
-    # A version tag still needs the three systems to pass (rule 25).
-    continue-on-error: ${{ matrix.os == 'macos-latest' && !startsWith(github.ref, 'refs/tags/') }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v7

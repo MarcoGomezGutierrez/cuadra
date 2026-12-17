@@ -40,7 +40,7 @@ This repository is public: never add URLs, client names or personal data here.
 22. The database is never committed.
 23. Anyone needs nothing installed (no Docker, Python or Node) and only one command, without downloading the repository: `get.ps1` on Windows, `get.sh` on macOS and Linux. The same command updates the app. Administrator rights and restarts are never required.
 24. The installers read a **published release tag**, never `main`. They download the bundle of that version for the system and replace `app/` only: `data/` (database, key, backups) is never touched.
-25. A `v*` tag publishes the bundles and the stamped installers through `.github/workflows/release.yml`, only after the CI passes (tests, web build and a smoke test on each system). A tag with a suffix (for example `-rc1`) is a pre-release and never becomes the latest release. Nothing personal goes into the bundles: no `.env`, database, key, token or backup.
+25. A `v*` tag publishes the bundles and the stamped installers through `.github/workflows/release.yml`, only after the CI passes (tests, web build and a smoke test on each system; the macOS one only runs for a real version, since its runners are often unavailable). A tag with a suffix (for example `-rc1`) is a pre-release and never becomes the latest release. Nothing personal goes into the bundles: no `.env`, database, key, token or backup.
 26. Data is never lost when updating or changing system. Every schema change is a numbered migration; the app backs up the database before migrating and refuses to open data from a newer version.
 
 ## Backend structure
