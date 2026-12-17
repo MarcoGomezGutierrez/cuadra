@@ -100,9 +100,12 @@ def dismiss(db: Session, version: str) -> dict:
     return settings_view(db)
 
 
-def check(db: Session, manual: bool = False) -> dict:
+def check(db: Session, manual: bool = False, refresh: bool = False) -> dict:
     """Busca una versión nueva. La automática es silenciosa si algo falla y respeta los ajustes; la manual siempre
-    pregunta, ofrece también la versión descartada y explica el fallo."""
+    pregunta, ofrece también la versión descartada y explica el fallo.
+
+    La respuesta se guarda mientras corre el servidor para no repetir la petición al recargar la pantalla. `refresh` (la primera
+    comprobación al abrir la aplicación) y la manual no se fían de ella y vuelven a preguntar."""
     installed = installed_version()
     options = settings.read(db, "updates")
     base = {"installed": installed, "channel": channel_name(), "version": None, "notes": "", "checked_at": None}
@@ -115,7 +118,7 @@ def check(db: Session, manual: bool = False) -> dict:
         return {**base, "state": "unavailable", "code": "update_not_configured"}
     repo, channel, root = configuration
     try:
-        release = _release(repo, channel, root, force=manual)
+        release = _release(repo, channel, root, force=manual or refresh)
     except AppError as error:
         if manual:
             raise

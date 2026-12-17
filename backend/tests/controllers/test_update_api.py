@@ -42,8 +42,8 @@ def installed(tmp_path, monkeypatch, update_repo):
     update_service.forget()
 
 
-def check(client, manual=False):
-    return client.post("/api/update/check", json={"manual": manual}, headers=H)
+def check(client, manual=False, refresh=False):
+    return client.post("/api/update/check", json={"manual": manual, "refresh": refresh}, headers=H)
 
 
 def test_every_route_needs_the_session(installed):
@@ -303,3 +303,30 @@ def test_the_last_result_of_the_updater_is_reported(client, staged, tmp_path):
     assert client.get("/api/update").json()["last_result"] == {"ok": False, "detail": "2.2.0 the new version did not answer"}
     log.write_text("2026-12-16T10:00:09Z RESULT ok 2.2.0\n")
     assert client.get("/api/update").json()["last_result"] == {"ok": True, "detail": "2.2.0"}
+
+
+def test_the_saved_answer_is_reused_until_the_app_is_opened_again(client, installed):
+    assert check(client).json()["state"] == "up_to_date"           # nada publicado todavía
+    installed.repo.release("2.2.0")
+    assert check(client).json()["state"] == "up_to_date"           # recargar la pantalla no vuelve a preguntar
+    opened = check(client, refresh=True).json()                    # abrir la aplicación sí
+    assert opened["state"] == "available" and opened["version"] == "2.2.0"
+    assert check(client).json()["version"] == "2.2.0"              # y la respuesta renovada queda guardada
+
+
+def test_refreshing_still_respects_the_settings_and_the_dismissed_version(client, installed):
+    installed.repo.release("2.2.0")
+    client.post("/api/update/dismiss", json={"version": "2.2.0"}, headers=H)
+    muted = check(client, refresh=True).json()
+    assert muted["version"] == "2.2.0" and muted["muted"] is True   # sigue en el menú, sin ventana
+    client.put("/api/settings/updates", json={"check_on_start": False}, headers=H)
+    assert check(client, refresh=True).json()["state"] == "disabled"
+
+
+def test_refreshing_does_not_report_a_failure_of_the_automatic_check(client, installed, monkeypatch):
+    def broken(*args, **kwargs):
+        raise update_service.AppError(503, "down", "update_unreachable")
+
+    monkeypatch.setattr(update_service.tuf_client, "find_release", broken)
+    assert check(client, refresh=True).json()["state"] == "unavailable"
+    assert check(client, manual=True).status_code == 503

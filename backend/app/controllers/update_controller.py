@@ -11,6 +11,7 @@ router = APIRouter(prefix="/api/update", dependencies=[Depends(current_user)])
 
 class CheckIn(BaseModel):
     manual: bool = False
+    refresh: bool = False  # al abrir la aplicación: no se fía de la última respuesta guardada
 
 
 class DismissIn(BaseModel):
@@ -24,7 +25,7 @@ def get_status(db: Session = Depends(get_db)):
 
 @router.post("/check")
 def post_check(body: CheckIn, db: Session = Depends(get_db)):
-    return update_service.check(db, body.manual)
+    return update_service.check(db, body.manual, body.refresh)
 
 
 @router.post("/install", status_code=202)
