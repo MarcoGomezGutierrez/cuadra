@@ -25,6 +25,8 @@ const en: Dictionary = {
   attendance: {
     title: 'Attendance',
     subtitle: 'Upload the monthly "Resumen de tiempo trabajado" PDF from Sesame (you can pick several months at once). Each month stays a draft until you validate it.',
+    notPdf: 'This is not a PDF.',
+    drop: { title: 'Drop the PDFs to load them', hint: 'Monthly Sesame summaries. They are read on your computer.', rejectTitle: 'Only PDFs are accepted', rejectHint: 'What you are dragging is not a PDF.' },
     upload: 'Upload PDFs', reading: 'Reading PDFs…', none: 'No month has been loaded yet.',
     status: { draft: 'Draft', validated: 'Validated' }, update: 'Update of a validated month',
     period: (from: string, to: string) => `From ${from} to ${to}`, generated: (at: string) => `PDF generated on ${at}`,

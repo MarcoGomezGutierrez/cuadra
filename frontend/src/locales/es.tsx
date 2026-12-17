@@ -24,6 +24,8 @@ const es = {
   attendance: {
     title: 'Fichajes',
     subtitle: 'Sube el PDF mensual «Resumen de tiempo trabajado» de Sesame (puedes elegir varios meses a la vez). Cada mes queda como borrador hasta que lo valides.',
+    notPdf: 'No es un PDF.',
+    drop: { title: 'Suelta los PDF para cargarlos', hint: 'Resúmenes mensuales de Sesame. Se leen en tu ordenador.', rejectTitle: 'Solo se admiten PDF', rejectHint: 'Lo que arrastras no es un PDF.' },
     upload: 'Subir PDFs', reading: 'Leyendo PDFs…', none: 'Todavía no has cargado ningún mes.',
     status: { draft: 'Borrador', validated: 'Validado' }, update: 'Actualización de un mes validado',
     period: (from: string, to: string) => `Del ${from} al ${to}`, generated: (at: string) => `PDF generado el ${at}`,
