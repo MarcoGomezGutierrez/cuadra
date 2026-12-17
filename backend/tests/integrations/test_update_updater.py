@@ -32,6 +32,13 @@ def test_the_installed_updater_is_copied_out_of_app_and_started_with_its_argumen
     assert (directory.replace("\\", "/"), version, port) == ((tmp_path / "install").as_posix().replace("\\", "/"), "2.2.0", "8737")
 
 
+def test_the_updater_does_not_start_inside_app_so_that_windows_can_rename_it(tmp_path, monkeypatch):
+    started = {}
+    monkeypatch.setattr(updater.subprocess, "Popen", lambda *args, **kwargs: started.update(kwargs))
+    updater.start(make_app(tmp_path), "2.2.0", "8737", tmp_path / "data" / "update" / "run")
+    assert started["cwd"] == str(tmp_path / "install")   # la carpeta de trabajo heredada sería app/backend y bloquearía el cambio
+
+
 def test_an_installation_without_an_updater_or_with_a_bad_port_cannot_start_one(tmp_path):
     bare = tmp_path / "install" / "app"
     bare.mkdir(parents=True)

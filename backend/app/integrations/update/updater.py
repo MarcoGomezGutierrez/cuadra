@@ -27,7 +27,9 @@ def start(app_root: Path, version: str, port: str, work: Path) -> None:
     private = work / SCRIPT
     shutil.copy2(source, private)
     install = str(Path(app_root).parent)
-    quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "close_fds": True}
+    # Fuera de app/: el servidor corre con su carpeta de trabajo dentro de ella y el actualizador la heredaría, y Windows no deja
+    # renombrar una carpeta en la que un proceso tiene su carpeta de trabajo.
+    quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "close_fds": True, "cwd": install}
     if WINDOWS:
         # Sin DETACHED_PROCESS: PowerShell se cierra al instante si no tiene consola. Sin ventana y en otro grupo basta.
         flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW

@@ -12,6 +12,11 @@ $env:CUADRA_PORT = $Port
 $env:CUADRA_NO_OPEN = '1'
 $env:CUADRA_SILENT = '1'   # a failure must be an error here, not a dialog nobody would see
 
+# The app that starts this runs with its working folder inside app\, and Windows cannot rename a folder that a process
+# has as its working folder. Leave it before anything else.
+Set-Location -LiteralPath $Dir
+[Environment]::CurrentDirectory = $Dir
+
 $App = Join-Path $Dir 'app'; $New = Join-Path $Dir 'app.new'; $Old = Join-Path $Dir 'app.old'
 $Data = Join-Path $Dir 'data'; $Log = Join-Path $Data 'update.log'
 New-Item -ItemType Directory -Force $Data | Out-Null

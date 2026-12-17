@@ -26,7 +26,10 @@ function Invoke-Updater($version) {
     $private = Join-Path $root 'private'
     New-Item -ItemType Directory -Force $private | Out-Null
     Copy-Item (Join-Path $app 'scripts\update.ps1') $private -Force
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $private 'update.ps1') -Dir $root -Version $version -Port $Port
+    # Started from inside app\backend, like the running app does: Windows cannot rename a folder that is a working folder.
+    Push-Location (Join-Path $app 'backend')
+    try { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $private 'update.ps1') -Dir $root -Version $version -Port $Port }
+    finally { Pop-Location }
 }
 
 try {
