@@ -19,13 +19,12 @@ concurrency: update-metadata
 
 jobs:
   renew:
-    # The temporary push trigger may only touch the test channel, never the production key.
-    if: github.event_name != 'push' || matrix.channel == 'test'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        channel: [prod, test]
+        # The temporary push trigger may only touch the test channel, never the production key.
+        channel: ${{ github.event_name == 'push' && fromJSON('["test"]') || fromJSON('["prod","test"]') }}
     steps:
       - uses: actions/checkout@v6
       - name: Find the metadata of this channel
