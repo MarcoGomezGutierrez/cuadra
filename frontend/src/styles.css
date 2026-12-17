@@ -430,3 +430,36 @@ input.short { width: 5.5rem; }
 .pk-split .excess, .dot.excess { background: var(--over); }
 .pk-split .st-ok, .dot.st-ok { background: var(--ok); } .pk-split .st-over, .dot.st-over { background: var(--over); }
 .pk-split .st-under, .dot.st-under { background: var(--under); } .pk-split .st-none, .dot.st-none { background: var(--none); }
+
+/* Avisos pasajeros: la barra se detiene mientras el ratón o el foco están encima (Dismissible) */
+.alert.dismissible.paused .alert-timer { animation-play-state: paused; }
+/* Indicador de actualización en el menú: círculo con la descarga y el número de notificaciones; se abre en un panel */
+.bell { position: relative; margin-bottom: -.5rem; }
+.sidebar .bell-button { display: flex; align-items: center; gap: .65rem; width: 100%; padding: .4rem .45rem; border: 0; border-radius: 12px; background: transparent; color: #fff; text-align: left; }
+.sidebar .bell-button:hover, .sidebar .bell-button[aria-expanded="true"] { background: #ffffff14; }
+.bell-circle { position: relative; display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: #fff; animation: bell-pulse 2.6s ease-out infinite; }
+.bell-circle.small { width: 34px; height: 34px; animation: none; }
+.bell-count { position: absolute; top: -5px; right: -5px; min-width: 19px; height: 19px; padding: 0 4px; display: grid; place-items: center; border-radius: 999px; background: #fff; color: var(--accent); border: 2px solid var(--sidebar); font-size: .72rem; font-weight: 700; line-height: 1; }
+.bell-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.bell-text strong { font-size: .84rem; }
+.bell-text span { font-size: .76rem; opacity: .7; }
+.bell-panel { position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 20; width: 290px; display: flex; flex-direction: column; gap: .7rem; padding: .9rem; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); box-shadow: 0 14px 34px #0006; }
+.bell-panel h2 { margin: 0; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.bell-item { display: flex; gap: .7rem; align-items: flex-start; }
+.bell-item .stack { gap: .15rem; }
+.bell-panel::after { content: ''; position: absolute; bottom: -7px; left: 1.2rem; width: 12px; height: 12px; background: var(--card); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: rotate(45deg); }
+@keyframes bell-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 10px transparent; } }
+@media (prefers-reduced-motion: reduce) { .bell-circle { animation: none; } }
+/* Pestaña de actualizaciones */
+.update-hero { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.update-hero img { width: 46px; height: 46px; }
+.update-hero-text { flex: 1; min-width: 12rem; display: flex; flex-direction: column; gap: .15rem; }
+.update-version { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; font-size: 1.8rem; font-weight: 700; line-height: 1.2; }
+.badge.channel-test { color: var(--under); } .badge.channel-prod { color: var(--ok); } .badge.channel-dev { color: var(--muted); }
+.update-offer { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.setting-row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 1rem; color: var(--text); font-size: 1rem; }
+.setting-row .text { display: flex; flex-direction: column; gap: .15rem; }
+.switch { appearance: none; flex-shrink: 0; position: relative; width: 2.6rem; height: 1.5rem; padding: 0; border-radius: 999px; background: var(--line); cursor: pointer; }
+.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: #fff; transition: transform .15s; }
+.switch:checked { background: var(--accent); border-color: var(--accent); }
+.switch:checked::after { transform: translateX(1.1rem); }

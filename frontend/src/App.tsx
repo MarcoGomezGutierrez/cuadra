@@ -15,7 +15,9 @@ import Tutorial from './pages/Tutorial'
 import { SyncBar, SyncProvider } from './SyncProvider'
 import { applyTheme } from './theme'
 import { Alert } from './ui'
+import UpdateBell from './UpdateBell'
 import UpdateDialog from './UpdateDialog'
+import { UpdateProvider } from './UpdateProvider'
 
 type Auth = { configured: boolean; logged_in: boolean }
 
@@ -89,6 +91,7 @@ export default function App() {
 
   return (
     <SyncProvider>
+    <UpdateProvider>
     <UpdateDialog />
     <div className="layout">
       <aside className="sidebar">
@@ -101,6 +104,7 @@ export default function App() {
             </div>
           ))}
         </nav>
+        <UpdateBell />
         <LanguageSelect onSelect={choose} />
         <button className="ghost" onClick={() => api('/auth/logout', 'POST').then(check)}>{t.nav.logout}</button>
       </aside>
@@ -120,6 +124,7 @@ export default function App() {
         </Routes>
       </main>
     </div>
+    </UpdateProvider>
     </SyncProvider>
   )
 }

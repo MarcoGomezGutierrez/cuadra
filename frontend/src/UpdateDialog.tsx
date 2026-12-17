@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, type UpdateCheck, type UpdateStatus } from './api'
 import { t } from './i18n'
+import { useUpdate } from './UpdateProvider'
 import { Alert, useEscape } from './ui'
 
 const LATER_KEY = 'cuadra-update-later' // "recordármelo más tarde": vale mientras dure esta ventana; una nueva vuelve a preguntar
@@ -74,18 +75,10 @@ export function Offer({ check }: { check: UpdateCheck }) {
   )
 }
 
-/** Al abrir la aplicación: si hay una versión nueva y el usuario no la descartó, pregunta qué hacer. */
-export default function UpdateDialog() {
-  const [offer, setOffer] = useState<UpdateCheck | null>(null)
-  const installer = useInstaller(offer?.version ?? null, offer?.installed ?? null)
-  useEffect(() => {
-    if (sessionStorage.getItem(LATER_KEY)) return
-    api<UpdateCheck>('/update/check', 'POST', { manual: false }).then((c) => c.state === 'available' && setOffer(c)).catch(() => undefined)
-  }, [])
-  const later = () => { sessionStorage.setItem(LATER_KEY, '1'); setOffer(null) }
-  const never = () => { if (offer?.version) void api('/update/dismiss', 'POST', { version: offer.version }).catch(() => undefined); setOffer(null) }
-  useEscape(later)
-  if (!offer) return null
+/** Las tres salidas de la ventana. Escape cuenta como «más tarde», pero solo mientras la ventana está abierta. */
+function OfferDialog({ offer, onLater, onNever }: { offer: UpdateCheck; onLater: () => void; onNever: () => void }) {
+  const installer = useInstaller(offer.version, offer.installed)
+  useEscape(onLater)
   if (installer.phase !== 'idle') return installer.overlay
   return (
     <div className="overlay center" role="presentation">
@@ -94,12 +87,23 @@ export default function UpdateDialog() {
         <Offer check={offer} />
         <div className="row between">
           <div className="row">
-            <button type="button" onClick={later}>{t.update.later}</button>
-            <button type="button" onClick={never}>{t.update.never}</button>
+            <button type="button" onClick={onLater}>{t.update.later}</button>
+            <button type="button" onClick={onNever}>{t.update.never}</button>
           </div>
           <button type="button" className="primary" autoFocus onClick={() => void installer.start()}>{t.update.install}</button>
         </div>
       </div>
     </div>
   )
+}
+
+/** Al abrir la aplicación: si hay una versión nueva y el usuario no la descartó, pregunta qué hacer.
+ *  Rechazarla (más tarde o no volver a preguntar) solo cierra esta ventana: el indicador del menú sigue ahí hasta que se instale. */
+export default function UpdateDialog() {
+  const { prompt } = useUpdate()
+  const [closed, setClosed] = useState(() => sessionStorage.getItem(LATER_KEY) !== null)
+  if (!prompt || closed) return null
+  const later = () => { sessionStorage.setItem(LATER_KEY, '1'); setClosed(true) }
+  const never = () => { if (prompt.version) void api('/update/dismiss', 'POST', { version: prompt.version }).catch(() => undefined); setClosed(true) }
+  return <OfferDialog offer={prompt} onLater={later} onNever={never} />
 }

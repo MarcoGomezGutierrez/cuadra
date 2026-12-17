@@ -21,26 +21,39 @@ export function useLoad<T>(loader: () => Promise<T>, deps: unknown[]) {
   return { data, error, reload, setData }
 }
 
-export const Alert = ({ kind = 'error', children }: { kind?: 'error' | 'info' | 'success'; children: ReactNode }) =>
+export type NoticeKind = 'error' | 'warning' | 'info' | 'success'
+
+export const Alert = ({ kind = 'error', children }: { kind?: NoticeKind; children: ReactNode }) =>
   children ? <div className={`alert ${kind}`} role={kind === 'error' ? 'alert' : 'status'}>{children}</div> : null
 
-/** Segundos que dura un aviso pasajero: el de éxito o informativo, y el de error (más largo, para dar tiempo a leerlo). */
-export const NOTICE_SECONDS = 5
-export const ERROR_NOTICE_SECONDS = 10
+/** Segundos que dura un aviso pasajero: el de éxito, informativo o de advertencia, y el de error (más largo, para dar tiempo a leerlo). */
+const NOTICE_SECONDS = 5
+const ERROR_NOTICE_SECONDS = 10
+const noticeSeconds = (kind: NoticeKind) => (kind === 'error' ? ERROR_NOTICE_SECONDS : NOTICE_SECONDS)
 
-// Aviso que se puede cerrar y, si se da una duración, se cierra solo con una barra que cuenta el tiempo.
-export function Dismissible({ kind = 'info', seconds, onClose, children }: { kind?: 'error' | 'info' | 'success'; seconds?: number; onClose: () => void; children: ReactNode }) {
+/** EL aviso pasajero de la aplicación (resultado de una acción: guardado, comprobado, error al guardar…).
+ *  Se cierra solo con una barra que cuenta el tiempo, se detiene mientras el ratón o el foco están encima y se cierra a mano con la ×.
+ *  Los avisos pasajeros se hacen siempre con este componente y siempre con la misma duración (según el tipo: éxito, información,
+ *  advertencia o error): `Alert` es solo para el estado fijo de una pantalla. Regla J de CLAUDE.md. */
+export function Dismissible({ kind = 'info', onClose, className = '', children }: { kind?: NoticeKind; onClose: () => void; className?: string; children: ReactNode }) {
+  const seconds = noticeSeconds(kind)
+  const [paused, setPaused] = useState(false)
+  const left = useRef((seconds ?? 0) * 1000)
   useEffect(() => {
-    if (!seconds) return
-    const timer = window.setTimeout(onClose, seconds * 1000)
-    return () => window.clearTimeout(timer)
+    if (paused) return
+    const since = Date.now()
+    const timer = window.setTimeout(onClose, left.current)
+    return () => { window.clearTimeout(timer); left.current -= Date.now() - since } // al pausar se guarda lo que falta
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seconds])
+  }, [seconds, paused])
   return (
-    <div className={`alert ${kind} dismissible`} role={kind === 'error' ? 'alert' : 'status'}>
+    <div
+      className={`alert ${kind} dismissible ${paused ? 'paused' : ''} ${className}`} role={kind === 'error' ? 'alert' : 'status'}
+      onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}
+    >
       <div className="alert-body">{children}</div>
       <button type="button" className="alert-close" aria-label={t.common.close} title={t.common.close} onClick={onClose}>×</button>
-      {seconds && <span className="alert-timer" style={{ animationDuration: `${seconds}s` }} />}
+      <span className="alert-timer" style={{ animationDuration: `${seconds}s` }} />
     </div>
   )
 }

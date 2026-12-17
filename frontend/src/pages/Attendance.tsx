@@ -8,7 +8,6 @@ import SesameGuide from '../SesameGuide'
 import { Alert, ConfirmDialog, Dismissible, Modal, Page, useEscape, useLoad } from '../ui'
 
 type Outcome = { id: number; file: string; kind: 'error' | 'success' | 'info'; text: string }
-const AUTO_CLOSE = 5 // segundos que dura el aviso de éxito
 
 /** Igual que el límite del servidor (ATTENDANCE_MAX_BYTES): los PDF no se guardan y el límite solo corta lo absurdo. */
 const MAX_PDF_BYTES = 25 * 1024 * 1024
@@ -137,7 +136,7 @@ export default function Attendance() {
       <Alert>{months.error || error}</Alert>
       {notice && <Dismissible key={notice} kind="info" onClose={() => setNotice('')}>{notice}</Dismissible>}
       {outcomes.map((o) => (
-        <Dismissible key={o.id} kind={o.kind} seconds={o.kind === 'success' ? AUTO_CLOSE : undefined} onClose={() => closeOutcome(o.id)}>
+        <Dismissible key={o.id} kind={o.kind} onClose={() => closeOutcome(o.id)}>
           {o.file && <strong>{o.file}: </strong>}{o.text}
         </Dismissible>
       ))}

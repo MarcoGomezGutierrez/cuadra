@@ -89,6 +89,7 @@ export type UpdateStatus = {
 export type UpdateCheck = {
   state: 'development' | 'disabled' | 'unavailable' | 'up_to_date' | 'available'
   installed: string | null; version: string | null; notes: string; checked_at: string | null; channel: 'prod' | 'test'; code?: string
+  muted?: boolean // hay versión nueva pero el usuario la descartó: no se abre la ventana, el indicador del menú sí
 }
 export type CalendarData = {
   periods: { id: number; name: string; start_date: string; end_date: string; minutes_per_day: number }[]

@@ -4,8 +4,9 @@ import { api, type CalendarData, type Settings, type UpdateCheck, type UpdateSta
 import { clock, longDate, toMinutes } from '../format'
 import { LANGUAGES, type Language, language, setLanguage, t } from '../i18n'
 import { applyTheme } from '../theme'
-import { Alert, ConfirmDialog, Dismissible, ERROR_NOTICE_SECONDS, NOTICE_SECONDS, Page, useLoad } from '../ui'
+import { Alert, ConfirmDialog, Dismissible, Page, useLoad } from '../ui'
 import { Offer, useInstaller } from '../UpdateDialog'
+import { useUpdate } from '../UpdateProvider'
 import TeleworkTab from './TeleworkConfig'
 import YearCalendar from './YearCalendar'
 
@@ -219,6 +220,7 @@ function UpdatesTab({ notify }: Props) {
   const status = useLoad(() => api<UpdateStatus>('/update'), [])
   const [result, setResult] = useState<UpdateCheck | null>(null)
   const [checking, setChecking] = useState(false)
+  const { offer, setOffer } = useUpdate()
   const info = status.data
   const installer = useInstaller(result?.state === 'available' ? result.version : null, info?.installed ?? null)
 
@@ -226,37 +228,61 @@ function UpdatesTab({ notify }: Props) {
     setChecking(true)
     setResult(null)
     try {
-      setResult(await api<UpdateCheck>('/update/check', 'POST', { manual: true }))
+      const found = await api<UpdateCheck>('/update/check', 'POST', { manual: true })
+      setResult(found)
+      setOffer(found.state === 'available' ? found : null) // el indicador del menú sigue lo que se acaba de comprobar
+      if (found.state === 'up_to_date') notify('success', t.update.tab.upToDate) // resultado de una acción: aviso pasajero, no un cuadro fijo
     } catch (e) {
       notify('error', (e as Error).message)
     }
     setChecking(false)
   }
+  // Si el menú ya avisa de una versión, se traen sus novedades al entrar aquí.
+  const wanted = offer !== null && info?.configured && !info.development && result === null
+  useEffect(() => { if (wanted) void check() }, [wanted]) // eslint-disable-line react-hooks/exhaustive-deps
   async function toggle(value: boolean) {
     await attempt(notify, async () => { await api('/settings/updates', 'PUT', { check_on_start: value }); status.reload() })
   }
   if (!info) return <Alert>{status.error}</Alert>
+  const channel = info.development ? 'dev' : info.channel
   return (
-    <div className="card stack">
-      <h2>{t.update.tab.title}</h2>
-      {info.development ? <p className="muted">{t.update.tab.development}</p> : (
-        <>
-          <p>{t.update.tab.installed(info.installed ?? '')}{info.channel === 'test' && <> · <strong>{t.update.tab.testChannel}</strong></>}</p>
-          {!info.configured && <Alert kind="info">{t.update.tab.notConfigured}</Alert>}
-          {info.last_result && !info.last_result.ok && <Alert>{t.update.tab.lastFailed(info.last_result.detail)}</Alert>}
-          <label className="inline"><input type="checkbox" checked={info.check_on_start} onChange={(e) => void toggle(e.target.checked)} />{t.update.tab.checkOnStart}</label>
-          {info.dismissed_version && <p className="small muted">{t.update.tab.dismissed(info.dismissed_version)}</p>}
-          <div className="row">
-            <button type="button" className="primary" disabled={checking || !info.configured} onClick={() => void check()}>{checking ? t.update.tab.checking : t.update.tab.check}</button>
+    <div className="stack">
+      <section className="card update-hero">
+        <img src="/favicon.svg" alt="" />
+        <div className="update-hero-text">
+          <span className="muted small">{t.update.tab.installedLabel}</span>
+          <div className="update-version">
+            {info.installed ?? '—'}
+            <span className={`badge channel-${channel}`}>{t.update.tab.channel[channel]}</span>
           </div>
-          {result?.state === 'up_to_date' && <Alert kind="success">{t.update.tab.upToDate}</Alert>}
-          {result?.state === 'available' && (
-            <div className="stack">
-              <Offer check={result} />
-              <div className="row"><button type="button" className="primary" onClick={() => void installer.start()}>{t.update.install}</button></div>
-            </div>
-          )}
-        </>
+          {info.development && <p className="muted small">{t.update.tab.development}</p>}
+        </div>
+        {!info.development && (
+          <button type="button" className="primary" disabled={checking || !info.configured} onClick={() => void check()}>
+            {checking ? t.update.tab.checking : t.update.tab.check}
+          </button>
+        )}
+      </section>
+      {!info.development && !info.configured && <Alert kind="info">{t.update.tab.notConfigured}</Alert>}
+      {info.last_result && !info.last_result.ok && <Alert>{t.update.tab.lastFailed(info.last_result.detail)}</Alert>}
+      {result?.state === 'available' && (
+        <section className="card stack update-offer">
+          <h2>{t.update.title}</h2>
+          <Offer check={result} />
+          <div className="row"><button type="button" className="primary" onClick={() => void installer.start()}>{t.update.install}</button></div>
+        </section>
+      )}
+      {!info.development && (
+        <section className="card stack">
+          <label className="setting-row">
+            <span className="text">
+              <strong>{t.update.tab.checkOnStart}</strong>
+              <span className="muted small">{t.update.tab.checkOnStartHelp}</span>
+            </span>
+            <input type="checkbox" className="switch" checked={info.check_on_start} onChange={(e) => void toggle(e.target.checked)} />
+          </label>
+          {info.dismissed_version && <p className="small muted">{t.update.tab.dismissed(info.dismissed_version)}</p>}
+        </section>
       )}
       {installer.overlay}
     </div>
@@ -297,7 +323,7 @@ export default function Config() {
       </div>
       <Alert>{error}</Alert>
       {message && (
-        <Dismissible key={message.id} kind={message.kind} seconds={message.kind === 'error' ? ERROR_NOTICE_SECONDS : NOTICE_SECONDS} onClose={() => setMessage(null)}>{message.text}</Dismissible>
+        <Dismissible key={message.id} kind={message.kind} onClose={() => setMessage(null)}>{message.text}</Dismissible>
       )}
       {data && <Current settings={data} onChange={setData} onDirty={setDirty} notify={(kind, text) => setMessage({ id: Date.now(), kind, text })} />}
       {asking && (
