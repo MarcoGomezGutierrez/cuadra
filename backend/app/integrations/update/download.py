@@ -1,4 +1,5 @@
 """Descarga del paquete de una release. Solo https, solo los servidores de GitHub y nunca más bytes de los firmados."""
+from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -11,7 +12,7 @@ ALLOWED_HOSTS = ("github.com",)
 ALLOWED_SUFFIXES = (".githubusercontent.com",)
 MAX_REDIRECTS = 5
 TIMEOUT_SECONDS = 60
-CHUNK = 1024 * 1024
+CHUNK = 256 * 1024
 
 
 def check_url(url: str) -> str:
@@ -22,8 +23,9 @@ def check_url(url: str) -> str:
     return url
 
 
-def download(url: str, destination: Path, max_bytes: int) -> None:
-    """Descarga a `destination` sin pasar de `max_bytes` (el tamaño firmado) y sigue las redirecciones comprobando cada una."""
+def download(url: str, destination: Path, max_bytes: int, on_progress: Callable[[int], None] | None = None) -> None:
+    """Descarga a `destination` sin pasar de `max_bytes` (el tamaño firmado) y sigue las redirecciones comprobando cada una.
+    `on_progress` recibe los bytes descargados hasta el momento."""
     try:
         with httpx.Client(timeout=TIMEOUT_SECONDS, follow_redirects=False, headers={"User-Agent": "cuadra-updater"}) as client:
             for _ in range(MAX_REDIRECTS + 1):
@@ -40,6 +42,8 @@ def download(url: str, destination: Path, max_bytes: int) -> None:
                                 raise AppError(502, tr("El paquete es mayor de lo firmado.", "The package is larger than the signed size."),
                                                "update_bundle_mismatch")
                             out.write(chunk)
+                            if on_progress:
+                                on_progress(received)
                     return
     except httpx.HTTPError as exc:
         raise AppError(502, tr("No se ha podido descargar la actualización.", "The update could not be downloaded."), "update_unreachable") from exc

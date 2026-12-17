@@ -38,8 +38,10 @@ def installed(tmp_path, monkeypatch, update_repo):
     monkeypatch.setattr(update_service, "machine", lambda: "x86_64")
     monkeypatch.setattr(update_service.releases, "notes", lambda repo, version: f"Notes of {version}")
     update_service.forget()
+    update_service.update_progress.reset()
     yield SimpleNamespace(root=app_root, constants=constants, repo=update_repo)
     update_service.forget()
+    update_service.update_progress.reset()
 
 
 def check(client, manual=False, refresh=False):
@@ -49,6 +51,7 @@ def check(client, manual=False, refresh=False):
 def test_every_route_needs_the_session(installed):
     with TestClient(app, base_url="http://localhost") as anonymous:
         assert anonymous.get("/api/update").status_code == 401
+        assert anonymous.get("/api/update/progress").status_code == 401
         assert anonymous.post("/api/update/check", json={}, headers=H).status_code == 401
         assert anonymous.post("/api/update/dismiss", json={"version": "2.2.0"}, headers=H).status_code == 401
         assert anonymous.put("/api/settings/updates", json={"check_on_start": False}, headers=H).status_code == 401
@@ -178,11 +181,13 @@ def bundle_bytes(version="2.2.0", extra=(), main=True):
 @pytest.fixture()
 def staged(installed, monkeypatch):
     """Un release firmado cuyo paquete 'se descarga' de un diccionario, y un actualizador que solo se anota."""
-    calls = SimpleNamespace(downloaded=[], started=[], payload=None)
+    calls = SimpleNamespace(downloaded=[], started=[], payload=None, seen=[])
 
-    def fake_download(url, destination, max_bytes):
+    def fake_download(url, destination, max_bytes, on_progress=None):
         calls.downloaded.append((url, max_bytes))
         destination.write_bytes(calls.payload)
+        on_progress(len(calls.payload) // 2)
+        calls.seen.append(update_service.progress())   # lo que vería la pantalla de actualización a mitad de la descarga
 
     monkeypatch.setattr(update_service.download, "download", fake_download)
     monkeypatch.setattr(update_service.updater, "start", lambda root, version, port, work: calls.started.append((root, version, port, work)))
@@ -208,6 +213,18 @@ def test_installing_downloads_verifies_extracts_next_to_app_and_starts_the_updat
     assert not list((work.parent / "download").iterdir())      # el paquete descargado no se queda
 
 
+def test_the_progress_follows_the_installation_and_is_idle_before_and_after_a_failure(client, staged):
+    assert client.get("/api/update/progress").json() == {"phase": "idle", "received": 0, "total": 0, "elapsed": 0}
+    assert install(client).status_code == 202
+    halfway = staged.calls.seen[0]
+    size = len(staged.calls.payload)
+    assert (halfway["phase"], halfway["received"], halfway["total"]) == ("downloading", size // 2, size)
+    assert client.get("/api/update/progress").json()["phase"] == "launching"   # el actualizador ya está lanzado
+    staged.calls.payload = bundle_bytes() + b"tampered"
+    install(client)
+    assert client.get("/api/update/progress").json()["phase"] == "idle"        # un fallo no deja una barra a medias
+
+
 def test_nothing_is_installed_when_there_is_nothing_newer(client, staged):
     (staged.root / "VERSION").write_text("2.2.0\n")
     assert install(client).json()["code"] == "update_none"
@@ -224,7 +241,7 @@ def test_a_package_that_is_not_the_signed_one_is_refused_and_leaves_nothing(clie
 def test_a_signed_package_with_another_version_inside_is_refused(client, installed, monkeypatch):
     payload = bundle_bytes(version="9.9.9")
     installed.repo.release("2.2.0", content=payload)
-    monkeypatch.setattr(update_service.download, "download", lambda url, destination, max_bytes: destination.write_bytes(payload))
+    monkeypatch.setattr(update_service.download, "download", lambda url, destination, max_bytes, on_progress=None: destination.write_bytes(payload))
     started = []
     monkeypatch.setattr(update_service.updater, "start", lambda *args: started.append(args))
     response = install(client)
@@ -234,7 +251,7 @@ def test_a_signed_package_with_another_version_inside_is_refused(client, install
 def test_a_signed_package_without_the_code_is_refused(client, installed, monkeypatch):
     payload = bundle_bytes(main=False)
     installed.repo.release("2.2.0", content=payload)
-    monkeypatch.setattr(update_service.download, "download", lambda url, destination, max_bytes: destination.write_bytes(payload))
+    monkeypatch.setattr(update_service.download, "download", lambda url, destination, max_bytes, on_progress=None: destination.write_bytes(payload))
     assert install(client).json()["code"] == "update_wrong_package"
 
 
@@ -246,14 +263,14 @@ def test_a_signed_but_unsafe_package_is_refused(client, installed, monkeypatch):
         tar.addfile(info, io.BytesIO(b"x"))
     payload = out.getvalue()
     installed.repo.release("2.2.0", content=payload)
-    monkeypatch.setattr(update_service.download, "download", lambda url, destination, max_bytes: destination.write_bytes(payload))
+    monkeypatch.setattr(update_service.download, "download", lambda url, destination, max_bytes, on_progress=None: destination.write_bytes(payload))
     response = install(client)
     assert response.json()["code"] == "update_unsafe_archive"
     assert not (installed.root.parent / "app.new").exists() and not (installed.root.parent.parent / "escape").exists()
 
 
 def test_a_download_that_fails_leaves_the_installation_as_it_was(client, staged, monkeypatch):
-    def broken(url, destination, max_bytes):
+    def broken(url, destination, max_bytes, on_progress=None):
         raise AppError(502, "down", "update_unreachable")
 
     monkeypatch.setattr(update_service.download, "download", broken)

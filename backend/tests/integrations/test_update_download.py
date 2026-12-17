@@ -61,6 +61,14 @@ def test_the_file_is_downloaded_following_redirects(tmp_path, server):
     assert (tmp_path / "out").read_bytes() == b"bundle bytes"
 
 
+def test_the_bytes_received_are_reported_while_downloading(tmp_path, server):
+    served, url = server
+    served["body"] = b"x" * 600_000
+    seen = []
+    download.download(url + "/file", tmp_path / "out", max_bytes=1_000_000, on_progress=seen.append)
+    assert seen == sorted(seen) and seen[-1] == 600_000 and len(seen) > 1
+
+
 def test_more_bytes_than_the_signed_size_are_refused(tmp_path, server):
     served, url = server
     served["body"] = b"x" * 50

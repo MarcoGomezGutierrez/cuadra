@@ -68,8 +68,14 @@ is a new session, which is exactly "the next time the app is opened".
    - If it answers: removes `app.old` and finishes.
    - If it does not answer in 60 seconds: stops it, moves `app.old` back to `app`, starts the old version and writes
      the reason to `data/update.log`.
-6. The web shows "Updating..." and polls `/api/health`; when the version changes it reloads. If the old version comes
-   back, it shows the failure and where the log is.
+6. The web shows a full-screen update view (logo, versions, progress bar, list of steps, time left) and, once the app is
+   stopped, polls `/api/health`; when the version changes it shows 100 % and reloads. If the old version comes back, it
+   shows the failure and where the log is.
+
+   What the bar knows: while `POST /api/update/install` downloads and prepares, the page reads `GET /api/update/progress`
+   (phase, bytes received and total) and estimates speed and time left from it. Once the updater has the app stopped nothing can
+   answer, so its steps (backup, replace, start) advance by time, with an expected total of about 25 seconds, until the new
+   version answers. The time left is an estimate, and the bar never reaches 100 % before the new version really responds.
 
 The migration of the database is not new: the new version backs up and migrates when it starts, and refuses data from a
 newer version (rule 26).

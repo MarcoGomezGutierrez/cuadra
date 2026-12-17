@@ -4,11 +4,17 @@ import { t } from './i18n'
 import Markdown from './Markdown'
 import { DownloadIcon } from './UpdateBell'
 import { useUpdate } from './UpdateProvider'
-import { Alert, useEscape } from './ui'
+import UpdateScreen, { type Progress, progressOf } from './UpdateScreen'
+import { useEscape } from './ui'
 
 const LATER_KEY = 'cuadra-update-later' // "recordármelo más tarde": vale mientras dure esta ventana; una nueva vuelve a preguntar
-const POLL_MS = 2000
+const TICK_MS = 500
+const HEALTH_EVERY = 4 // cada 4 ticks (2 s) mientras la app se cambia
 const GIVE_UP_MS = 150_000
+const READY_MS = 700 // el 100 % se ve un instante antes de recargar
+
+type Server = { phase: string; received: number; total: number; elapsed: number }
+const IDLE: Server = { phase: 'idle', received: 0, total: 0, elapsed: 0 }
 
 async function health(): Promise<string | null | undefined> {
   try {
@@ -19,10 +25,13 @@ async function health(): Promise<string | null | undefined> {
   }
 }
 
-/** Pide instalar y espera a que la app vuelva con la versión nueva, o a que el actualizador diga que falló y volvió a la anterior. */
+/** Pide instalar y enseña cómo va: la descarga y la preparación las mide el servidor mientras sigue vivo; el cambio de versión se
+ *  avanza por tiempo (la app está parada y no puede contestar) hasta que vuelve con la versión nueva, o hasta que el actualizador
+ *  dice que falló y volvió a la anterior. */
 export function useInstaller(target: string | null, installed: string | null) {
   const [phase, setPhase] = useState<'idle' | 'working' | 'failed'>('idle')
   const [error, setError] = useState('')
+  const [progress, setProgress] = useState<Progress>(() => progressOf(IDLE, null, null, false))
   const timer = useRef<number>(0)
   useEffect(() => () => window.clearInterval(timer.current), [])
 
@@ -30,34 +39,51 @@ export function useInstaller(target: string | null, installed: string | null) {
     if (!target) return
     setPhase('working')
     setError('')
+    setProgress(progressOf(IDLE, null, null, false))
+    let swapAt: number | null = null // cuándo terminó el servidor de preparar: desde ahí manda el actualizador
+    let server = IDLE
+    let speed: number | null = null
+    let last = { at: Date.now(), received: 0 }
+    let ticks = 0
+    const fail = (text: string) => { window.clearInterval(timer.current); setPhase('failed'); setError(text) }
+
+    timer.current = window.setInterval(async () => {
+      ticks += 1
+      if (swapAt === null) {
+        server = await api<Server>('/update/progress').catch(() => server)
+        const now = Date.now()
+        if (server.received > last.received && now > last.at) {
+          const instant = ((server.received - last.received) / (now - last.at)) * 1000
+          speed = speed === null ? instant : speed * 0.7 + instant * 0.3 // suavizada: la velocidad a saltos no sirve para estimar
+          last = { at: now, received: server.received }
+        }
+      } else if (ticks % HEALTH_EVERY === 0) {
+        const running = await health()
+        if (running === target) {
+          window.clearInterval(timer.current)
+          setProgress(progressOf(server, speed, null, true))
+          return void window.setTimeout(() => window.location.reload(), READY_MS)
+        }
+        const failed = running !== undefined && running === installed && Date.now() - swapAt > 8000
+        const out = Date.now() - swapAt > GIVE_UP_MS
+        if (failed || out) {
+          const result = failed ? await api<UpdateStatus>('/update').then((s) => s.last_result).catch(() => null) : null
+          if (failed && !(result && !result.ok && result.detail.startsWith(`${target} `))) return // aún es la versión de antes del cambio
+          return fail(result?.detail.slice(target.length + 1) || t.update.timeout)
+        }
+      }
+      setProgress(progressOf(server, speed, swapAt === null ? null : (Date.now() - swapAt) / 1000, false))
+    }, TICK_MS)
+
     try {
       await api('/update/install', 'POST')
+      swapAt = Date.now()
     } catch (e) {
-      setPhase('failed')
-      return setError((e as Error).message)
+      fail((e as Error).message)
     }
-    const began = Date.now()
-    timer.current = window.setInterval(async () => {
-      const running = await health()
-      if (running === target) return window.location.reload()
-      const failed = running !== undefined && running === installed && Date.now() - began > 8000
-      const out = Date.now() - began > GIVE_UP_MS
-      if (!failed && !out) return
-      window.clearInterval(timer.current)
-      const last = failed ? await api<UpdateStatus>('/update').then((s) => s.last_result).catch(() => null) : null
-      if (failed && !(last && !last.ok && last.detail.startsWith(`${target} `))) return // aún es la versión de antes del cambio
-      setPhase('failed')
-      setError(last?.detail.slice(target.length + 1) || t.update.timeout)
-    }, POLL_MS)
   }
   const overlay = phase === 'idle' ? null : (
-    <div className="overlay center" role="presentation">
-      <div className="card stack dialog" role="alertdialog" aria-modal="true" aria-labelledby="update-title">
-        <h2 id="update-title">{phase === 'working' ? t.update.installing : t.update.failed}</h2>
-        {phase === 'working' ? <p>{t.update.installingText}</p> : <Alert>{t.update.failedDetail(error)}</Alert>}
-        {phase === 'failed' && <div className="row end"><button type="button" className="primary" autoFocus onClick={() => setPhase('idle')}>{t.common.close}</button></div>}
-      </div>
-    </div>
+    <UpdateScreen target={target} installed={installed} progress={progress} error={phase === 'failed' ? error : null} onClose={() => setPhase('idle')} />
   )
   return { phase, start, overlay }
 }

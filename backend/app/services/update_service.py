@@ -16,7 +16,7 @@ from app.exceptions import AppError
 from app.integrations.github import releases
 from app.integrations.update import archive, download, tuf_client, updater
 from app.repository import setting_repository as settings
-from app.services import update_engine
+from app.services import update_engine, update_progress
 from app.utils import dates
 from app.utils.i18n import tr
 from app.utils.versions import is_development, normalize
@@ -190,6 +190,11 @@ def install(db: Session) -> dict:
         _installing.release()
 
 
+def progress() -> dict:
+    """En qué punto va la instalación: la pantalla de actualización lo consulta mientras `install` descarga y prepara."""
+    return update_progress.snapshot()
+
+
 def _stage(repo: str, release: tuf_client.SignedRelease, version: str) -> None:
     install_dir = paths.APP_ROOT.parent
     work = Path(env().data_dir) / "update"
@@ -199,13 +204,19 @@ def _stage(repo: str, release: tuf_client.SignedRelease, version: str) -> None:
     package = work / "download" / release.bundle
     new_dir = install_dir / "app.new"
     shutil.rmtree(new_dir, ignore_errors=True)
+    update_progress.begin(release.length)
     try:
-        download.download(f"https://github.com/{repo}/releases/download/v{version}/{release.bundle}", package, release.length)
+        download.download(f"https://github.com/{repo}/releases/download/v{version}/{release.bundle}", package, release.length,
+                          update_progress.received)
+        update_progress.phase("verifying")
         tuf_client.verify_bundle(release, package)
+        update_progress.phase("preparing")
         archive.extract(package, new_dir)
         _check_extracted(new_dir, version)
+        update_progress.phase("launching")
         updater.start(paths.APP_ROOT, version, os.environ.get("CUADRA_PORT", "8737"), work / "run")
     except BaseException:
+        update_progress.reset()
         shutil.rmtree(new_dir, ignore_errors=True)
         raise
     finally:

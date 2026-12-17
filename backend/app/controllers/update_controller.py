@@ -23,6 +23,11 @@ def get_status(db: Session = Depends(get_db)):
     return update_service.status(db)
 
 
+@router.get("/progress")
+def get_progress():
+    return update_service.progress()
+
+
 @router.post("/check")
 def post_check(body: CheckIn, db: Session = Depends(get_db)):
     return update_service.check(db, body.manual, body.refresh)
