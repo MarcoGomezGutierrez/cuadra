@@ -65,7 +65,7 @@ gives the date to rotate it by.
 ## Notes for the password manager
 
 `init` and `rotate-root` print the note of the root key between two lines, with the key, **the date it expires**, what it is
-for and the command to renew it. `deploy-key` prints the one of the deploy key. Save the whole text of each note: in a year the
+for and the command to renew it. `deploy-key` prints the one of the deploy key. The tool asks whether the notes should be in Spanish or English (`--lang es` or `--lang en` skips the question). Save the whole text of each note: in a year the
 note is what tells you what the key is and how to rotate it.
 
 ## The test channel

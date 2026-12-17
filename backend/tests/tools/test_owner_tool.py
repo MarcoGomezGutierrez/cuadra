@@ -57,6 +57,10 @@ class Session:
         self.prompts = []
         self.answers = list(answers)
 
+    def pick(self, prompt):
+        self.asked_language = getattr(self, "asked_language", 0) + 1
+        return "en"
+
     def ask(self, prompt):
         self.prompts.append(prompt)
         return self.answers.pop(0) if self.answers else ""
@@ -64,7 +68,7 @@ class Session:
     def run(self, *argv, answers=None):
         if answers is not None:
             self.answers = list(answers)
-        return owner_tool.main(list(argv), publisher=self.publisher, ask=self.ask, out=self.output.append, repo_dir=self.repo_dir)
+        return owner_tool.main(list(argv), publisher=self.publisher, ask=self.ask, pick=self.pick, out=self.output.append, repo_dir=self.repo_dir)
 
     @property
     def text(self):
@@ -81,7 +85,7 @@ def init(session, *extra):
         session.prompts.append(prompt)
         return session.printed_keys()[-1]
 
-    return owner_tool.main(["init", *extra], publisher=session.publisher, ask=ask, out=session.output.append, repo_dir=session.repo_dir)
+    return owner_tool.main(["init", *extra], publisher=session.publisher, ask=ask, pick=session.pick, out=session.output.append, repo_dir=session.repo_dir)
 
 
 def root_key_of(session):
@@ -192,7 +196,7 @@ def test_rotating_the_root_key_shows_the_new_one_once_and_apps_follow(tmp_path, 
         session.prompts.append(prompt)
         return next(answers, None) or session.printed_keys()[-1]
 
-    assert owner_tool.main(["rotate-root"], publisher=session.publisher, ask=ask, out=session.output.append, repo_dir=session.repo_dir) == 0
+    assert owner_tool.main(["rotate-root"], publisher=session.publisher, ask=ask, pick=session.pick, out=session.output.append, repo_dir=session.repo_dir) == 0
     keys = session.printed_keys()
     assert len(keys) == 2 and keys[1] != old_text and session.text.count(keys[1]) == 1 and session.text.count(old_text) == 1
     root = tufkit.load(session.publisher.remote, "root")
@@ -304,3 +308,18 @@ def test_input_reaches_the_command_with_its_line_ends_untouched():
     import sys
     out = owner_tool._run(sys.executable, "-c", "import sys; print(repr(sys.stdin.buffer.read()))", stdin="a\nb\n")
     assert out.strip() == "b'a\\nb\\n'"
+
+
+def test_the_notes_come_in_the_language_chosen_with_the_option(tmp_path, monkeypatch):
+    monkeypatch.setattr(owner_tool, "dates_today", lambda: date(2026, 12, 17))
+    session = Session(tmp_path)
+    assert session.run("deploy-key", "--lang", "es") == 0
+    assert "Rótala antes del 2027-12-17" in session.text and "What: the SSH key" not in session.text
+    assert not hasattr(session, "asked_language")                      # con la opción no pregunta
+
+
+def test_the_language_is_asked_once_when_the_option_is_missing(tmp_path):
+    session = Session(tmp_path)
+    assert init(session) == 0
+    assert session.asked_language == 1 and "What: the root signing key" in session.text
+    assert owner_tool.root_key_note(owner_tool.CHANNELS["prod"], "cuadra-key-1:x", date(2026, 12, 17), 365, "es").count("CADUCA: 2027-12-17") == 1

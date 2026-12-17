@@ -125,10 +125,12 @@ class GitHubPublisher(Publisher):
 class Context:
     channel: Channel
     publisher: Publisher
-    ask: Callable[[str], str]
+    ask: Callable[[str], str]      # hidden input: for keys
+    pick: Callable[[str], str]     # visible input: for plain answers
     out: Callable[[str], None]
     repo_dir: Path
     days: dict[str, int]
+    lang: str = ""
 
 
 def _current_root(directory: Path) -> Metadata:
@@ -159,39 +161,87 @@ def today_plus(days: int) -> date:
     return dates_today() + timedelta(days=days)
 
 
-def root_key_note(channel: Channel, key_line: str, today: date, root_days: int) -> str:
+LANGUAGES = ("es", "en")
+RENEW = "uv run --with-requirements backend/requirements.txt python scripts/update/owner_tool.py"
+
+NOTES = {
+    "en": {
+        "root_title": "Cuadra update ROOT key ({channel})",
+        "root_what": "What: the root signing key of the Cuadra self-updates. It only ever lives here, never in GitHub, a file or a chat.",
+        "root_dates": "Created: {today}. EXPIRES: {expires}. Renew it before that date; GitHub opens an issue at 60/30/14/7 days.",
+        "root_used": "Used by: the owner tool, which asks for it with hidden input in rotate, revoke-ci-key and rotate-root.",
+        "root_renew": "Renew (from the repository folder): {command}",
+        "root_lost": "Guide: docs/key-rotation.md. If it is lost: init --start-over, and every user reinstalls once.",
+        "deploy_title": "Cuadra update deploy key (SSH)",
+        "deploy_what": "What: the SSH key the GitHub workflows use to write the update metadata branches. It does not sign anything:\n"
+                       "a metadata file that is not signed with the CI or root key is rejected by every app.",
+        "deploy_dates": "Created: {today}. It does not expire by itself. Rotate it by {rotate} (once a year), or at once if it may have leaked.",
+        "deploy_where": "Registered in: {repo} > Settings > Deploy keys, titled \"{title}\" (write access).\n"
+                        "Private half also in: {repo} > Settings > Secrets and variables > Actions > {secret}.",
+        "deploy_renew": "Renew (from the repository folder): {command}\n"
+                        "It replaces both halves and deletes the old key. This copy is optional: if it is lost, run the command again.",
+        "deploy_guide": "Guide: docs/key-rotation.md",
+    },
+    "es": {
+        "root_title": "Cuadra: clave RAÍZ de las actualizaciones ({channel})",
+        "root_what": "Qué es: la clave raíz con la que se firman las actualizaciones de Cuadra. Solo vive aquí, nunca en GitHub, un fichero o un chat.",
+        "root_dates": "Creada: {today}. CADUCA: {expires}. Renuévala antes de esa fecha; GitHub abre un issue a los 60/30/14/7 días.",
+        "root_used": "La usa: la herramienta del propietario, que la pide con entrada oculta en rotate, revoke-ci-key y rotate-root.",
+        "root_renew": "Renovar (desde la carpeta del repositorio): {command}",
+        "root_lost": "Guía: docs/key-rotation.md. Si se pierde: init --start-over, y todos los usuarios reinstalan una vez.",
+        "deploy_title": "Cuadra: clave de despliegue de las actualizaciones (SSH)",
+        "deploy_what": "Qué es: la clave SSH con la que los workflows de GitHub escriben las ramas de metadatos. No firma nada:\n"
+                       "un metadato que no esté firmado con la clave de CI o la raíz lo rechaza cualquier app.",
+        "deploy_dates": "Creada: {today}. No caduca sola. Rótala antes del {rotate} (una vez al año), o ya si puede haberse filtrado.",
+        "deploy_where": "Registrada en: {repo} > Settings > Deploy keys, con el título \"{title}\" (con escritura).\n"
+                        "La mitad privada también está en: {repo} > Settings > Secrets and variables > Actions > {secret}.",
+        "deploy_renew": "Renovar (desde la carpeta del repositorio): {command}\n"
+                        "Reemplaza las dos mitades y borra la clave antigua. Esta copia es opcional: si se pierde, vuelve a ejecutar el comando.",
+        "deploy_guide": "Guía: docs/key-rotation.md",
+    },
+}
+
+
+def root_key_note(channel: Channel, key_line: str, today: date, root_days: int, lang: str = "en") -> str:
     """The text for the password manager: the key plus what it is, where it is used and how to renew it."""
-    return (
-        f"Title: Cuadra update ROOT key ({channel.name})\n\n"
-        f"{key_line}\n\n"
-        "What: the root signing key of the Cuadra self-updates. It only ever lives here, never in GitHub, a file or a chat.\n"
-        f"Created: {today:%Y-%m-%d}. EXPIRES: {today + timedelta(days=root_days):%Y-%m-%d}. Renew it before that date; GitHub opens an issue at 60/30/14/7 days.\n"
-        "Used by: the owner tool, which asks for it with hidden input in rotate, revoke-ci-key and rotate-root.\n"
-        f"Renew (from the repository folder): uv run --with-requirements backend/requirements.txt python scripts/update/owner_tool.py rotate --channel {channel.name}\n"
-        "Guide: docs/key-rotation.md. If it is lost: init --start-over, and every user reinstalls once.\n"
-    )
+    n = NOTES[lang]
+    command = f"{RENEW} rotate --channel {channel.name}"
+    return "\n\n".join([
+        n["root_title"].format(channel=channel.name),
+        key_line,
+        "\n".join([n["root_what"], n["root_dates"].format(today=f"{today:%Y-%m-%d}", expires=f"{today + timedelta(days=root_days):%Y-%m-%d}"),
+                   n["root_used"], n["root_renew"].format(command=command), n["root_lost"]]),
+    ]) + "\n"
 
 
-def deploy_key_note(private_key: str, repo: str, title: str, today: date) -> str:
-    return (
-        "Title: Cuadra update deploy key (SSH)\n\n"
-        f"{private_key.strip()}\n\n"
-        "What: the SSH key the GitHub workflows use to write the update metadata branches. It does not sign anything: a metadata file\n"
-        "that is not signed with the CI or root key is rejected by every app.\n"
-        f"Created: {today:%Y-%m-%d}. It does not expire by itself. Rotate it by {today + timedelta(days=DEPLOY_ROTATE_DAYS):%Y-%m-%d} (once a year), or at once if it may have leaked.\n"
-        f"Registered in: {repo} > Settings > Deploy keys, titled \"{title}\" (write access).\n"
-        f"Private half also in: {repo} > Settings > Secrets and variables > Actions > {DEPLOY_SECRET}.\n"
-        "Renew (from the repository folder): uv run --with-requirements backend/requirements.txt python scripts/update/owner_tool.py deploy-key\n"
-        "It replaces both halves and deletes the old key. This copy is optional: if it is lost, run the command again.\n"
-        "Guide: docs/key-rotation.md\n"
-    )
+def deploy_key_note(private_key: str, repo: str, title: str, today: date, lang: str = "en") -> str:
+    n = NOTES[lang]
+    return "\n\n".join([
+        n["deploy_title"],
+        private_key.strip(),
+        "\n".join([n["deploy_what"], n["deploy_dates"].format(today=f"{today:%Y-%m-%d}", rotate=f"{today + timedelta(days=DEPLOY_ROTATE_DAYS):%Y-%m-%d}"),
+                   n["deploy_where"].format(repo=repo, title=title, secret=DEPLOY_SECRET),
+                   n["deploy_renew"].format(command=f"{RENEW} deploy-key"), n["deploy_guide"]]),
+    ]) + "\n"
+
+
+def note_language(ctx: Context) -> str:
+    """The language of the notes: the --lang option, or asked once (visible input, it is not a secret)."""
+    if ctx.lang:
+        return ctx.lang
+    for _ in range(ATTEMPTS):
+        answer = ctx.pick("Language of the notes for the password manager, es or en (idioma de las notas, es o en): ").strip().lower()
+        if answer in LANGUAGES:
+            ctx.lang = answer
+            return answer
+    return "en"
 
 
 def _show_new_root_key(ctx: Context, signer) -> None:
     """The only place a key is printed: once, to be saved in the password manager, and checked by pasting it back."""
     ctx.out("\nThe new ROOT KEY. Save the text between the lines in a secure note of your password manager:\n")
     ctx.out("-" * 72)
-    ctx.out(root_key_note(ctx.channel, tufkit.signer_to_text(signer), dates_today(), ctx.days.get("root", tufkit.DAYS["root"])))
+    ctx.out(root_key_note(ctx.channel, tufkit.signer_to_text(signer), dates_today(), ctx.days.get("root", tufkit.DAYS["root"]), note_language(ctx)))
     ctx.out("-" * 72)
     ctx.out(f"This key signs a root that expires on {today_plus(ctx.days.get('root', tufkit.DAYS['root'])):%Y-%m-%d}: write that date down (it is in the note).")
     ctx.out("The key is not saved anywhere else and cannot be shown again.")
@@ -267,7 +317,7 @@ def cmd_deploy_key(ctx: Context, args: argparse.Namespace) -> None:
     ctx.out("The deploy key is registered, its private half is in the repository secret and the old key (if any) is deleted.")
     ctx.out("\nIf you want a copy, save the text between the lines in a secure note of your password manager:\n")
     ctx.out("-" * 72)
-    ctx.out(deploy_key_note(private_text, repo, title, today))
+    ctx.out(deploy_key_note(private_text, repo, title, today, note_language(ctx)))
     ctx.out("-" * 72)
     ctx.out(f"Rotate it by {today_plus(DEPLOY_ROTATE_DAYS):%Y-%m-%d}. Nothing else is saved on this computer. The copy is optional: this key can always be replaced by running the command again.")
 
@@ -303,16 +353,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("command", choices=COMMANDS)
     parser.add_argument("--channel", choices=CHANNELS, default="prod", help="prod (default) or test, for pre-releases")
     parser.add_argument("--days", action="append", default=[], metavar="ROLE=N", help="expiry in days of a role, e.g. root=8 (tests)")
+    parser.add_argument("--lang", choices=LANGUAGES, default="", help="language of the notes for the password manager (asked if omitted)")
     parser.add_argument("--start-over", action="store_true", help="init only: the root key was lost, begin a new key line")
     return parser
 
 
-def main(argv: list[str] | None = None, *, publisher: Publisher | None = None, ask: Callable[[str], str] = getpass.getpass,
+def main(argv: list[str] | None = None, *, publisher: Publisher | None = None, ask: Callable[[str], str] = getpass.getpass, pick: Callable[[str], str] = input,
          out: Callable[[str], None] = print, repo_dir: Path = REPO_ROOT) -> int:
     args = build_parser().parse_args(argv)
     try:
         channel = CHANNELS[args.channel]
-        ctx = Context(channel, publisher or GitHubPublisher(channel, repo_dir), ask, out, repo_dir, parse_days(args.days))
+        ctx = Context(channel, publisher or GitHubPublisher(channel, repo_dir), ask, pick, out, repo_dir, parse_days(args.days), args.lang)
         COMMANDS[args.command](ctx, args)
     except ToolError as error:
         out(f"error: {error}")
