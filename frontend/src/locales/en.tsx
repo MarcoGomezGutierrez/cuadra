@@ -407,7 +407,8 @@ const en: Dictionary = {
   },
   update: {
     title: 'A new version is available', available: (version: string, installed: string) => `Cuadra ${version} is available (you have ${installed}).`,
-    notes: "What's new", install: 'Update', later: 'Remind me later', never: "Don't update and don't remind me",
+    notes: "What's new", new: 'New', installedShort: 'Installed', availableShort: 'Available',
+    backupNote: 'Your data is backed up before the update.', install: 'Update', later: 'Remind me later', never: "Don't update and don't remind me",
     installing: 'Updating…',
     installingText: 'The version is downloaded, its signature is checked, your data is backed up and Cuadra restarts by itself. Do not close this window: it reloads when done.',
     failed: 'The update could not be done',

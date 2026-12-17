@@ -16,7 +16,7 @@ p { margin: .25rem 0; line-height: 1.5; } li { line-height: 1.6; }
 a { color: var(--accent); }
 :root[data-theme="dark"] .content a, :root[data-theme="dark"] .drawer a { color: color-mix(in srgb, var(--accent) 45%, white); }
 input, select, button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .45rem .7rem; }
-button { cursor: pointer; } button:hover { border-color: var(--accent); } button:disabled { opacity: .6; cursor: wait; }
+button { cursor: pointer; } button:hover { border-color: var(--accent); } button:disabled { opacity: .6; cursor: wait; } button.blocked:disabled { cursor: not-allowed; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 button.danger { color: var(--over); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -286,7 +286,6 @@ button.cal-day.off.selected { background: var(--kind); color: #fff; box-shadow: 
 .overlay.center { justify-content: center; align-items: center; padding: 1rem; }
 .dialog { width: min(440px, 100%); }
 .dialog.wide { width: min(1040px, 100%); max-height: 90vh; overflow-y: auto; }
-.notes { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; margin: 0; padding: .75rem; border: 1px solid var(--line, #8884); border-radius: 8px; font: inherit; font-size: .9rem; }
 .guide-image { max-width: 100%; border: 1px solid var(--line); border-radius: 8px; }
 .row.end { justify-content: flex-end; }
 .drawer { background: var(--card); width: min(660px, 100%); height: 100%; overflow-y: auto; padding: 1.5rem; }
@@ -463,3 +462,21 @@ input.short { width: 5.5rem; }
 .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: #fff; transition: transform .15s; }
 .switch:checked { background: var(--accent); border-color: var(--accent); }
 .switch:checked::after { transform: translateX(1.1rem); }
+/* Versión nueva: de qué versión a cuál, y las novedades */
+.update-offer-head { display: flex; align-items: center; gap: .7rem; }
+.update-offer-head h2 { margin: 0; flex: 1; }
+.update-offer-head .bell-circle { animation: none; }
+.badge.new { color: var(--accent); }
+:root[data-theme="dark"] .badge.new, :root[data-theme="dark"] .version-pill.new { color: color-mix(in srgb, var(--accent) 45%, white); }
+.version-flow { display: flex; align-items: center; gap: .9rem; flex-wrap: wrap; }
+.version-block { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; }
+.version-pill { padding: .25rem .85rem; border-radius: 10px; border: 1px solid var(--line); font-size: 1.3rem; font-weight: 700; line-height: 1.3; }
+.version-pill.old { color: var(--muted); }
+.version-pill.new { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+.version-arrow { color: var(--muted); font-size: 1.5rem; align-self: flex-start; padding-top: .15rem; }
+.release-notes { max-height: 40vh; overflow-y: auto; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--text) 3%, var(--card)); }
+.release-notes h3 { margin: 0 0 .4rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.release-notes h4 { margin: .7rem 0 .2rem; font-size: .95rem; }
+.release-notes h4:first-of-type { margin-top: 0; }
+.release-notes ul { margin: .2rem 0; padding-left: 1.2rem; }
+.release-notes p { color: var(--muted); }

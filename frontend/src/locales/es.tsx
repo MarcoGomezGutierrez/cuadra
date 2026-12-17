@@ -406,7 +406,8 @@ const es = {
   },
   update: {
     title: 'Hay una versión nueva', available: (version: string, installed: string) => `Cuadra ${version} está disponible (tienes la ${installed}).`,
-    notes: 'Novedades', install: 'Actualizar', later: 'Recordármelo más tarde', never: 'No actualizar y no recordármelo',
+    notes: 'Novedades', new: 'Nueva', installedShort: 'Instalada', availableShort: 'Disponible',
+    backupNote: 'Antes de actualizar se hace una copia de seguridad de tus datos.', install: 'Actualizar', later: 'Recordármelo más tarde', never: 'No actualizar y no recordármelo',
     installing: 'Actualizando…',
     installingText: 'Se descarga la versión, se comprueba su firma, se hace una copia de seguridad de tus datos y Cuadra se reinicia sola. No cierres esta ventana: se recargará al terminar.',
     failed: 'No se ha podido actualizar',

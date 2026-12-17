@@ -5,7 +5,7 @@ import { clock, longDate, toMinutes } from '../format'
 import { LANGUAGES, type Language, language, setLanguage, t } from '../i18n'
 import { applyTheme } from '../theme'
 import { Alert, ConfirmDialog, Dismissible, Page, useLoad } from '../ui'
-import { Offer, useInstaller } from '../UpdateDialog'
+import { Offer, OfferHeader, useInstaller } from '../UpdateDialog'
 import { useUpdate } from '../UpdateProvider'
 import TeleworkTab from './TeleworkConfig'
 import YearCalendar from './YearCalendar'
@@ -245,6 +245,7 @@ function UpdatesTab({ notify }: Props) {
   }
   if (!info) return <Alert>{status.error}</Alert>
   const channel = info.development ? 'dev' : info.channel
+  const blocked = info.development ? t.update.tab.development : !info.configured ? t.update.tab.notConfigured : '' // por qué no se puede buscar
   return (
     <div className="stack">
       <section className="card update-hero">
@@ -257,19 +258,23 @@ function UpdatesTab({ notify }: Props) {
           </div>
           {info.development && <p className="muted small">{t.update.tab.development}</p>}
         </div>
-        {!info.development && (
-          <button type="button" className="primary" disabled={checking || !info.configured} onClick={() => void check()}>
+        {/* El texto va en el contenedor: un botón desactivado no siempre enseña su propio tooltip */}
+        <span title={blocked}>
+          <button type="button" className={`primary${blocked ? ' blocked' : ''}`} disabled={checking || !!blocked} onClick={() => void check()}>
             {checking ? t.update.tab.checking : t.update.tab.check}
           </button>
-        )}
+        </span>
       </section>
       {!info.development && !info.configured && <Alert kind="info">{t.update.tab.notConfigured}</Alert>}
       {info.last_result && !info.last_result.ok && <Alert>{t.update.tab.lastFailed(info.last_result.detail)}</Alert>}
       {result?.state === 'available' && (
         <section className="card stack update-offer">
-          <h2>{t.update.title}</h2>
+          <OfferHeader />
           <Offer check={result} />
-          <div className="row"><button type="button" className="primary" onClick={() => void installer.start()}>{t.update.install}</button></div>
+          <div className="row between">
+            <span className="muted small">{t.update.backupNote}</span>
+            <button type="button" className="primary" onClick={() => void installer.start()}>{t.update.install}</button>
+          </div>
         </section>
       )}
       {!info.development && (

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { api, type UpdateCheck, type UpdateStatus } from './api'
 import { t } from './i18n'
+import { DownloadIcon } from './UpdateBell'
 import { useUpdate } from './UpdateProvider'
 import { Alert, useEscape } from './ui'
 
@@ -60,16 +61,52 @@ export function useInstaller(target: string | null, installed: string | null) {
   return { phase, start, overlay }
 }
 
-/** La versión nueva con sus novedades. Las notas vienen de GitHub y son texto sin confianza: solo se muestran. */
+/** Las notas vienen de GitHub y son texto sin confianza: se pintan como texto (nunca como HTML) en títulos, viñetas y párrafos. */
+function ReleaseNotes({ text }: { text: string }) {
+  const blocks: ReactNode[] = []
+  let items: string[] = []
+  const flush = () => {
+    if (items.length) blocks.push(<ul key={`l${blocks.length}`}>{items.map((item, i) => <li key={i}>{item}</li>)}</ul>)
+    items = []
+  }
+  for (const raw of text.split('\n')) {
+    const line = raw.trim()
+    const bullet = /^[-*]\s+(.*)$/.exec(line)
+    if (bullet) { items.push(bullet[1]); continue }
+    flush()
+    const heading = /^#{1,6}\s+(.*)$/.exec(line)
+    if (heading) blocks.push(<h4 key={`h${blocks.length}`}>{heading[1]}</h4>)
+    else if (line) blocks.push(<p key={`p${blocks.length}`}>{line}</p>)
+  }
+  flush()
+  return <>{blocks}</>
+}
+
+/** Cabecera de una versión nueva: el icono de descarga, el título y la insignia. */
+export function OfferHeader({ id }: { id?: string }) {
+  return (
+    <div className="update-offer-head">
+      <span className="bell-circle small"><DownloadIcon /></span>
+      <h2 id={id}>{t.update.title}</h2>
+      <span className="badge new">{t.update.new}</span>
+    </div>
+  )
+}
+
+/** De qué versión a cuál se pasa, con sus novedades. */
 export function Offer({ check }: { check: UpdateCheck }) {
   return (
     <>
-      <p>{t.update.available(check.version ?? '', check.installed ?? '')}</p>
+      <div className="version-flow" aria-label={t.update.available(check.version ?? '', check.installed ?? '')}>
+        <div className="version-block"><span className="version-pill old">{check.installed}</span><span className="muted small">{t.update.installedShort}</span></div>
+        <span className="version-arrow" aria-hidden="true">→</span>
+        <div className="version-block"><span className="version-pill new">{check.version}</span><span className="muted small">{t.update.availableShort}</span></div>
+      </div>
       {check.notes && (
-        <>
+        <section className="release-notes">
           <h3>{t.update.notes}</h3>
-          <pre className="notes">{check.notes}</pre>
-        </>
+          <ReleaseNotes text={check.notes} />
+        </section>
       )}
     </>
   )
@@ -83,8 +120,9 @@ function OfferDialog({ offer, onLater, onNever }: { offer: UpdateCheck; onLater:
   return (
     <div className="overlay center" role="presentation">
       <div className="card stack dialog wide" role="dialog" aria-modal="true" aria-labelledby="update-title">
-        <h2 id="update-title">{t.update.title}</h2>
+        <OfferHeader id="update-title" />
         <Offer check={offer} />
+        <p className="muted small">{t.update.backupNote}</p>
         <div className="row between">
           <div className="row">
             <button type="button" onClick={onLater}>{t.update.later}</button>
