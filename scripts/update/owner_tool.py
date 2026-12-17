@@ -162,17 +162,17 @@ def today_plus(days: int) -> date:
 
 
 LANGUAGES = ("es", "en")
+# The names of the notes in the password manager. The same in every language, so they are always found by the same name.
+DEPLOY_KEY_TITLE = "CUADRA UPDATE DEPLOY KEY (SSH)"
 RENEW = "uv run --with-requirements backend/requirements.txt python scripts/update/owner_tool.py"
 
 NOTES = {
     "en": {
-        "root_title": "Cuadra update ROOT key ({channel})",
         "root_what": "What: the root signing key of the Cuadra self-updates. It only ever lives here, never in GitHub, a file or a chat.",
         "root_dates": "Created: {today}. EXPIRES: {expires}. Renew it before that date; GitHub opens an issue at 60/30/14/7 days.",
         "root_used": "Used by: the owner tool, which asks for it with hidden input in rotate, revoke-ci-key and rotate-root.",
         "root_renew": "Renew (from the repository folder): {command}",
         "root_lost": "Guide: docs/key-rotation.md. If it is lost: init --start-over, and every user reinstalls once.",
-        "deploy_title": "Cuadra update deploy key (SSH)",
         "deploy_what": "What: the SSH key the GitHub workflows use to write the update metadata branches. It does not sign anything:\n"
                        "a metadata file that is not signed with the CI or root key is rejected by every app.",
         "deploy_dates": "Created: {today}. It does not expire by itself. Rotate it by {rotate} (once a year), or at once if it may have leaked.",
@@ -183,13 +183,11 @@ NOTES = {
         "deploy_guide": "Guide: docs/key-rotation.md",
     },
     "es": {
-        "root_title": "Cuadra: clave RAÍZ de las actualizaciones ({channel})",
         "root_what": "Qué es: la clave raíz con la que se firman las actualizaciones de Cuadra. Solo vive aquí, nunca en GitHub, un fichero o un chat.",
         "root_dates": "Creada: {today}. CADUCA: {expires}. Renuévala antes de esa fecha; GitHub abre un issue a los 60/30/14/7 días.",
         "root_used": "La usa: la herramienta del propietario, que la pide con entrada oculta en rotate, revoke-ci-key y rotate-root.",
         "root_renew": "Renovar (desde la carpeta del repositorio): {command}",
         "root_lost": "Guía: docs/key-rotation.md. Si se pierde: init --start-over, y todos los usuarios reinstalan una vez.",
-        "deploy_title": "Cuadra: clave de despliegue de las actualizaciones (SSH)",
         "deploy_what": "Qué es: la clave SSH con la que los workflows de GitHub escriben las ramas de metadatos. No firma nada:\n"
                        "un metadato que no esté firmado con la clave de CI o la raíz lo rechaza cualquier app.",
         "deploy_dates": "Creada: {today}. No caduca sola. Rótala antes del {rotate} (una vez al año), o ya si puede haberse filtrado.",
@@ -202,12 +200,17 @@ NOTES = {
 }
 
 
+def root_key_title(channel: Channel) -> str:
+    """The test channel has its own root key, so it gets its own name; the production one is just the plain name."""
+    return "CUADRA UPDATE ROOT KEY" + (" (TEST)" if channel.name == "test" else "")
+
+
 def root_key_note(channel: Channel, key_line: str, today: date, root_days: int, lang: str = "en") -> str:
     """The text for the password manager: the key plus what it is, where it is used and how to renew it."""
     n = NOTES[lang]
     command = f"{RENEW} rotate --channel {channel.name} --lang {lang}"
     return "\n\n".join([
-        n["root_title"].format(channel=channel.name),
+        root_key_title(channel),
         key_line,
         "\n".join([n["root_what"], n["root_dates"].format(today=f"{today:%Y-%m-%d}", expires=f"{today + timedelta(days=root_days):%Y-%m-%d}"),
                    n["root_used"], n["root_renew"].format(command=command), n["root_lost"]]),
@@ -217,7 +220,7 @@ def root_key_note(channel: Channel, key_line: str, today: date, root_days: int, 
 def deploy_key_note(private_key: str, repo: str, title: str, today: date, lang: str = "en") -> str:
     n = NOTES[lang]
     return "\n\n".join([
-        n["deploy_title"],
+        DEPLOY_KEY_TITLE,
         private_key.strip(),
         "\n".join([n["deploy_what"], n["deploy_dates"].format(today=f"{today:%Y-%m-%d}", rotate=f"{today + timedelta(days=DEPLOY_ROTATE_DAYS):%Y-%m-%d}"),
                    n["deploy_where"].format(repo=repo, title=title, secret=DEPLOY_SECRET),

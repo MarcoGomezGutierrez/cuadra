@@ -339,3 +339,13 @@ def test_rotate_reminds_to_update_the_expiry_date_in_the_note(tmp_path):
     session.output.clear()
     assert session.run("rotate", answers=[root_text]) == 0
     assert "update the EXPIRES date in the note of the root key" in session.text
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_the_names_of_the_notes_do_not_depend_on_the_language(tmp_path, lang):
+    session = Session(tmp_path)
+    assert session.run("deploy-key", "--lang", lang) == 0
+    assert "Title: CUADRA UPDATE DEPLOY KEY (SSH)" not in session.text and "CUADRA UPDATE DEPLOY KEY (SSH)\n" in session.text
+    prod = owner_tool.root_key_note(owner_tool.CHANNELS["prod"], "k", date(2026, 12, 17), 365, lang)
+    test = owner_tool.root_key_note(owner_tool.CHANNELS["test"], "k", date(2026, 12, 17), 365, lang)
+    assert prod.startswith("CUADRA UPDATE ROOT KEY\n") and test.startswith("CUADRA UPDATE ROOT KEY (TEST)\n")
