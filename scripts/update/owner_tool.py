@@ -239,7 +239,8 @@ def note_language(ctx: Context) -> str:
 
 def _show_new_root_key(ctx: Context, signer) -> None:
     """The only place a key is printed: once, to be saved in the password manager, and checked by pasting it back."""
-    ctx.out("\nThe new ROOT KEY. Save the text between the lines in a secure note of your password manager:\n")
+    ctx.out("\nThe new ROOT KEY. Save the text between the two long lines (-----) in a secure note of your password manager.")
+    ctx.out("Copy ALL of it: the title, the key line (cuadra-key-1:...) and the text below.\n")
     ctx.out("-" * 72)
     ctx.out(root_key_note(ctx.channel, tufkit.signer_to_text(signer), dates_today(), ctx.days.get("root", tufkit.DAYS["root"]), note_language(ctx)))
     ctx.out("-" * 72)
@@ -317,7 +318,8 @@ def cmd_deploy_key(ctx: Context, args: argparse.Namespace) -> None:
     title = f"{DEPLOY_TITLE} [{today:%Y-%m-%d}]"
     repo = ctx.publisher.replace_deploy_key(title, public_text, private_text)
     ctx.out("The deploy key is registered, its private half is in the repository secret and the old key (if any) is deleted.")
-    ctx.out("\nIf you want a copy, save the text between the lines in a secure note of your password manager:\n")
+    ctx.out("\nIf you want a copy, save the text between the two long lines (-----) in a secure note of your password manager.")
+    ctx.out("Copy ALL of it: the title, the key with its -----BEGIN OPENSSH PRIVATE KEY----- and -----END OPENSSH PRIVATE KEY----- lines, and the text below.\n")
     ctx.out("-" * 72)
     ctx.out(deploy_key_note(private_text, repo, title, today, note_language(ctx)))
     ctx.out("-" * 72)
