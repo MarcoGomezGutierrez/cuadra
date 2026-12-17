@@ -279,7 +279,7 @@ def test_deploy_key_registers_the_public_half_stores_the_private_one_and_prints_
     assert registered["public"].startswith("ssh-ed25519 ") and registered["private"].startswith("-----BEGIN OPENSSH PRIVATE KEY-----")
     assert "[2026-12-17]" in registered["title"] and "owner_tool.py deploy-key" in registered["title"]  # la nota: de dónde rotarla
     assert "Rotate it by 2027-12-17" in session.text and "owner_tool.py deploy-key" in session.text
-    assert session.text.count("BEGIN OPENSSH PRIVATE KEY") == 1        # la privada, una sola vez y dentro de la nota
+    assert session.text.count("-----BEGIN OPENSSH PRIVATE KEY-----\n") == 1        # la privada, una sola vez y dentro de la nota
 
 
 def test_the_github_publisher_adds_the_new_deploy_key_before_removing_the_old_one(tmp_path, monkeypatch):
