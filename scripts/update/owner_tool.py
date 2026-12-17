@@ -168,6 +168,8 @@ RENEW = "uv run --with-requirements backend/requirements.txt python scripts/upda
 
 NOTES = {
     "en": {
+        "root_channel_test": "Channel: TEST. Only for pre-releases (v1.2.3-rc1). It is NOT the key of the real releases.",
+        "root_channel_prod": "Channel: PRODUCTION. It signs the updates that real users receive.",
         "root_what": "What: the root signing key of the Cuadra self-updates. It only ever lives here, never in GitHub, a file or a chat.",
         "root_dates": "Created: {today}. EXPIRES: {expires}. Renew it before that date; GitHub opens an issue at 60/30/14/7 days.",
         "root_used": "Used by: the owner tool, which asks for it with hidden input in rotate, revoke-ci-key and rotate-root.",
@@ -183,6 +185,8 @@ NOTES = {
         "deploy_guide": "Guide: docs/key-rotation.md",
     },
     "es": {
+        "root_channel_test": "Canal: PRUEBAS. Solo para pre-releases (v1.2.3-rc1). NO es la clave de las versiones reales.",
+        "root_channel_prod": "Canal: PRODUCCIÓN. Firma las actualizaciones que reciben los usuarios reales.",
         "root_what": "Qué es: la clave raíz con la que se firman las actualizaciones de Cuadra. Solo vive aquí, nunca en GitHub, un fichero o un chat.",
         "root_dates": "Creada: {today}. CADUCA: {expires}. Renuévala antes de esa fecha; GitHub abre un issue a los 60/30/14/7 días.",
         "root_used": "La usa: la herramienta del propietario, que la pide con entrada oculta en rotate, revoke-ci-key y rotate-root.",
@@ -212,7 +216,7 @@ def root_key_note(channel: Channel, key_line: str, today: date, root_days: int, 
     return "\n\n".join([
         root_key_title(channel),
         key_line,
-        "\n".join([n["root_what"], n["root_dates"].format(today=f"{today:%Y-%m-%d}", expires=f"{today + timedelta(days=root_days):%Y-%m-%d}"),
+        "\n".join([n["root_channel_" + channel.name], n["root_what"], n["root_dates"].format(today=f"{today:%Y-%m-%d}", expires=f"{today + timedelta(days=root_days):%Y-%m-%d}"),
                    n["root_used"], n["root_renew"].format(command=command), n["root_lost"]]),
     ]) + "\n"
 

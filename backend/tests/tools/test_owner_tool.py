@@ -349,3 +349,10 @@ def test_the_names_of_the_notes_do_not_depend_on_the_language(tmp_path, lang):
     prod = owner_tool.root_key_note(owner_tool.CHANNELS["prod"], "k", date(2026, 12, 17), 365, lang)
     test = owner_tool.root_key_note(owner_tool.CHANNELS["test"], "k", date(2026, 12, 17), 365, lang)
     assert prod.startswith("CUADRA UPDATE ROOT KEY\n") and test.startswith("CUADRA UPDATE ROOT KEY (TEST)\n")
+
+
+def test_the_root_key_note_says_which_channel_it_belongs_to(tmp_path):
+    test = owner_tool.root_key_note(owner_tool.CHANNELS["test"], "k", date(2026, 12, 17), 8, "es")
+    prod = owner_tool.root_key_note(owner_tool.CHANNELS["prod"], "k", date(2026, 12, 17), 365, "en")
+    assert "Canal: PRUEBAS" in test and "NO es la clave de las versiones reales" in test
+    assert "Channel: PRODUCTION" in prod and "TEST" not in prod
