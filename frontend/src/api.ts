@@ -82,6 +82,14 @@ export type Settings = {
   calendar: { has_url: boolean; keywords: string[] }
   sesame_check: { threshold_minutes: number; clockwork_url: string }
 }
+export type UpdateStatus = {
+  installed: string | null; development: boolean; configured: boolean; channel: 'prod' | 'test'
+  check_on_start: boolean; dismissed_version: string; last_result: { ok: boolean; detail: string } | null
+}
+export type UpdateCheck = {
+  state: 'development' | 'disabled' | 'unavailable' | 'up_to_date' | 'available'
+  installed: string | null; version: string | null; notes: string; checked_at: string | null; channel: 'prod' | 'test'; code?: string
+}
 export type CalendarData = {
   periods: { id: number; name: string; start_date: string; end_date: string; minutes_per_day: number }[]
   days_off: { id: number; day: string; kind: 'holiday' | 'vacation' | 'absence' | 'compensation'; name: string; fraction: number; origin: string }[]

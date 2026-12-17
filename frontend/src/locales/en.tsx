@@ -406,9 +406,27 @@ const en: Dictionary = {
       },
     },
   },
+  update: {
+    title: 'A new version is available', available: (version: string, installed: string) => `Cuadra ${version} is available (you have ${installed}).`,
+    notes: "What's new", install: 'Update', later: 'Remind me later', never: "Don't update and don't remind me",
+    installing: 'Updating…',
+    installingText: 'The version is downloaded, its signature is checked, your data is backed up and Cuadra restarts by itself. Do not close this window: it reloads when done.',
+    failed: 'The update could not be done',
+    failedDetail: (detail: string) => `${detail}. You are still on the previous version and your data was not touched. More detail is in data/update.log.`,
+    timeout: 'The new version did not answer in time',
+    tab: {
+      title: 'Updates', development: 'This is a development build: it does not check for updates.',
+      installed: (version: string) => `Installed version: ${version}`, testChannel: 'test channel',
+      notConfigured: 'This installation has no update check configured.',
+      lastFailed: (detail: string) => `The last update attempt failed: ${detail}. More detail is in data/update.log.`,
+      checkOnStart: 'Check for a new version when the app opens',
+      dismissed: (version: string) => `You dismissed version ${version}: the prompt on opening will not show it again, but the manual check still offers it.`,
+      check: 'Check for updates', checking: 'Checking…', upToDate: 'You have the latest version.',
+    },
+  },
   config: {
     title: 'Configuration',
-    tabs: { jira: 'Jira', workday: 'Working time', days: 'Holidays and leave', planning: 'Planning', telework: 'Telework', preferences: 'Preferences', security: 'Security' },
+    tabs: { jira: 'Jira', workday: 'Working time', days: 'Holidays and leave', planning: 'Planning', telework: 'Telework', preferences: 'Preferences', updates: 'Updates', security: 'Security' },
     jira: {
       title: 'Jira connection', help: 'Read only. The token is stored encrypted and never shown again.',
       url: 'Jira URL', email: 'Atlassian email', token: 'API token', keep: 'Saved · leave empty to keep it',

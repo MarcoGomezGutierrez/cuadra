@@ -405,9 +405,27 @@ const es = {
       },
     },
   },
+  update: {
+    title: 'Hay una versión nueva', available: (version: string, installed: string) => `Cuadra ${version} está disponible (tienes la ${installed}).`,
+    notes: 'Novedades', install: 'Actualizar', later: 'Recordármelo más tarde', never: 'No actualizar y no recordármelo',
+    installing: 'Actualizando…',
+    installingText: 'Se descarga la versión, se comprueba su firma, se hace una copia de seguridad de tus datos y Cuadra se reinicia sola. No cierres esta ventana: se recargará al terminar.',
+    failed: 'No se ha podido actualizar',
+    failedDetail: (detail: string) => `${detail}. Sigues con la versión anterior y tus datos no se han tocado. Hay más detalle en data/update.log.`,
+    timeout: 'La nueva versión no ha respondido a tiempo',
+    tab: {
+      title: 'Actualizaciones', development: 'Es una versión de desarrollo: no comprueba actualizaciones.',
+      installed: (version: string) => `Versión instalada: ${version}`, testChannel: 'canal de pruebas',
+      notConfigured: 'Esta instalación no tiene configurada la comprobación de actualizaciones.',
+      lastFailed: (detail: string) => `El último intento de actualizar falló: ${detail}. Hay más detalle en data/update.log.`,
+      checkOnStart: 'Comprobar si hay una versión nueva al abrir la aplicación',
+      dismissed: (version: string) => `Descartaste la versión ${version}: el aviso al abrir no vuelve a salir para ella, pero la búsqueda manual sí la ofrece.`,
+      check: 'Buscar actualizaciones', checking: 'Buscando…', upToDate: 'Tienes la última versión.',
+    },
+  },
   config: {
     title: 'Configuración',
-    tabs: { jira: 'Jira', workday: 'Jornada', days: 'Festivos y vacaciones', planning: 'Planificación', telework: 'Teletrabajo', preferences: 'Preferencias', security: 'Seguridad' },
+    tabs: { jira: 'Jira', workday: 'Jornada', days: 'Festivos y vacaciones', planning: 'Planificación', telework: 'Teletrabajo', preferences: 'Preferencias', updates: 'Actualizaciones', security: 'Seguridad' },
     jira: {
       title: 'Conexión con Jira', help: 'Solo lectura. El token se guarda cifrado y no vuelve a mostrarse.',
       url: 'URL de Jira', email: 'Email de Atlassian', token: 'API token', keep: 'Guardado · déjalo vacío para conservarlo',

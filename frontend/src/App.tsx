@@ -15,6 +15,7 @@ import Tutorial from './pages/Tutorial'
 import { SyncBar, SyncProvider } from './SyncProvider'
 import { applyTheme } from './theme'
 import { Alert } from './ui'
+import UpdateDialog from './UpdateDialog'
 
 type Auth = { configured: boolean; logged_in: boolean }
 
@@ -88,6 +89,7 @@ export default function App() {
 
   return (
     <SyncProvider>
+    <UpdateDialog />
     <div className="layout">
       <aside className="sidebar">
         <div className="brand"><img src="/favicon.svg" alt="" />Cuadra</div>

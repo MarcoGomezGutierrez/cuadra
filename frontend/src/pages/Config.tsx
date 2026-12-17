@@ -1,10 +1,11 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { Navigate, useBlocker, useNavigate, useParams } from 'react-router-dom'
-import { api, type CalendarData, type Settings } from '../api'
+import { api, type CalendarData, type Settings, type UpdateCheck, type UpdateStatus } from '../api'
 import { clock, longDate, toMinutes } from '../format'
 import { LANGUAGES, type Language, language, setLanguage, t } from '../i18n'
 import { applyTheme } from '../theme'
 import { Alert, ConfirmDialog, Dismissible, ERROR_NOTICE_SECONDS, NOTICE_SECONDS, Page, useLoad } from '../ui'
+import { Offer, useInstaller } from '../UpdateDialog'
 import TeleworkTab from './TeleworkConfig'
 import YearCalendar from './YearCalendar'
 
@@ -214,10 +215,58 @@ function SecurityTab({ notify }: Props) {
   )
 }
 
-const TABS = { jira: JiraTab, workday: WorkdayTab, days: DaysOffTab, planning: PlanningTab, telework: TeleworkTab, preferences: PreferencesTab, security: SecurityTab } as const
+function UpdatesTab({ notify }: Props) {
+  const status = useLoad(() => api<UpdateStatus>('/update'), [])
+  const [result, setResult] = useState<UpdateCheck | null>(null)
+  const [checking, setChecking] = useState(false)
+  const info = status.data
+  const installer = useInstaller(result?.state === 'available' ? result.version : null, info?.installed ?? null)
+
+  async function check() {
+    setChecking(true)
+    setResult(null)
+    try {
+      setResult(await api<UpdateCheck>('/update/check', 'POST', { manual: true }))
+    } catch (e) {
+      notify('error', (e as Error).message)
+    }
+    setChecking(false)
+  }
+  async function toggle(value: boolean) {
+    await attempt(notify, async () => { await api('/settings/updates', 'PUT', { check_on_start: value }); status.reload() })
+  }
+  if (!info) return <Alert>{status.error}</Alert>
+  return (
+    <div className="card stack">
+      <h2>{t.update.tab.title}</h2>
+      {info.development ? <p className="muted">{t.update.tab.development}</p> : (
+        <>
+          <p>{t.update.tab.installed(info.installed ?? '')}{info.channel === 'test' && <> · <strong>{t.update.tab.testChannel}</strong></>}</p>
+          {!info.configured && <Alert kind="info">{t.update.tab.notConfigured}</Alert>}
+          {info.last_result && !info.last_result.ok && <Alert>{t.update.tab.lastFailed(info.last_result.detail)}</Alert>}
+          <label className="inline"><input type="checkbox" checked={info.check_on_start} onChange={(e) => void toggle(e.target.checked)} />{t.update.tab.checkOnStart}</label>
+          {info.dismissed_version && <p className="small muted">{t.update.tab.dismissed(info.dismissed_version)}</p>}
+          <div className="row">
+            <button type="button" className="primary" disabled={checking || !info.configured} onClick={() => void check()}>{checking ? t.update.tab.checking : t.update.tab.check}</button>
+          </div>
+          {result?.state === 'up_to_date' && <Alert kind="success">{t.update.tab.upToDate}</Alert>}
+          {result?.state === 'available' && (
+            <div className="stack">
+              <Offer check={result} />
+              <div className="row"><button type="button" className="primary" onClick={() => void installer.start()}>{t.update.install}</button></div>
+            </div>
+          )}
+        </>
+      )}
+      {installer.overlay}
+    </div>
+  )
+}
+
+const TABS = { jira: JiraTab, workday: WorkdayTab, days: DaysOffTab, planning: PlanningTab, telework: TeleworkTab, preferences: PreferencesTab, updates: UpdatesTab, security: SecurityTab } as const
 
 /** Cada pestaña tiene su dirección (/configuracion/jira…): se puede enlazar y sobrevive a recargar la página. */
-const SLUGS = { jira: 'jira', workday: 'jornada', days: 'dias', planning: 'planificacion', telework: 'teletrabajo', preferences: 'preferencias', security: 'seguridad' } as const
+const SLUGS = { jira: 'jira', workday: 'jornada', days: 'dias', planning: 'planificacion', telework: 'teletrabajo', preferences: 'preferencias', updates: 'actualizaciones', security: 'seguridad' } as const
 const tabOf = (slug?: string) => (Object.keys(SLUGS) as (keyof typeof TABS)[]).find((key) => SLUGS[key] === slug)
 
 export default function Config() {
