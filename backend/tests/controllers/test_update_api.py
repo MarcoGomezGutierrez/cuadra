@@ -305,6 +305,16 @@ def test_the_last_result_of_the_updater_is_reported(client, staged, tmp_path):
     assert client.get("/api/update").json()["last_result"] == {"ok": True, "detail": "2.2.0"}
 
 
+def test_a_failure_is_not_reported_once_that_version_or_a_newer_one_is_installed(client, installed):
+    log = installed.root.parent / "data" / "update.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text("2026-12-16T10:00:09Z RESULT failed 2.2.0-rc2 could not move the old version away\n")
+    for version, shown in ("2.1.0", True), ("2.2.0-rc1", True), ("2.2.0-rc2", False), ("2.2.0-rc3", False), ("2.2.0", False):
+        (installed.root / "VERSION").write_text(version + "\n")
+        reported = client.get("/api/update").json()["last_result"]
+        assert (reported is not None) is shown, version
+
+
 def test_the_saved_answer_is_reused_until_the_app_is_opened_again(client, installed):
     assert check(client).json()["state"] == "up_to_date"           # nada publicado todavía
     installed.repo.release("2.2.0")

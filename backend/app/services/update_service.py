@@ -63,8 +63,10 @@ def settings_view(db: Session) -> dict:
     return {"check_on_start": value["check_on_start"], "dismissed_version": value["dismissed_version"]}
 
 
-def last_result() -> dict | None:
-    """El resultado del último intento de actualizar, que el actualizador deja como última línea RESULT de data/update.log."""
+def last_result(installed: str | None = None) -> dict | None:
+    """El resultado del último intento de actualizar, que el actualizador deja como última línea RESULT de data/update.log.
+
+    Un fallo deja de contar cuando la versión que falló ya está instalada (o hay una posterior), aunque sea por otra vía."""
     try:
         lines = (Path(env().data_dir) / "update.log").read_text(encoding="utf-8").splitlines()
     except OSError:
@@ -73,14 +75,24 @@ def last_result() -> dict | None:
         if " RESULT " in line:
             _, _, rest = line.partition(" RESULT ")
             outcome, _, detail = rest.partition(" ")
+            if outcome != "ok" and installed and _already_installed(detail, installed):
+                return None
             return {"ok": outcome == "ok", "detail": detail.strip()}
     return None
+
+
+def _already_installed(detail: str, installed: str) -> bool:
+    """El detalle de un fallo empieza por la versión que se intentaba instalar."""
+    try:
+        return not update_engine.is_newer(detail.split()[0], installed)
+    except (ValueError, IndexError):
+        return False
 
 
 def status(db: Session) -> dict:
     version = installed_version()
     return {"installed": version, "development": version is None, "configured": _configuration() is not None,
-            "channel": channel_name(), "last_result": last_result(), **settings_view(db)}
+            "channel": channel_name(), "last_result": last_result(version), **settings_view(db)}
 
 
 def save(db: Session, check_on_start: bool) -> dict:
