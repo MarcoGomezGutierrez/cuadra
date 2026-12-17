@@ -63,6 +63,10 @@ case "$TARGET" in
   *) cp -r "$ROOT/scripts/unix" "$STAGE/scripts"; chmod +x "$STAGE"/scripts/*.sh ;;
 esac
 echo "${VERSION:-dev}" > "$STAGE/VERSION"
+# Where the app looks for updates. A version with a suffix (v1.2.3-rc1) is a test build: it follows the test channel,
+# with its own keys and metadata branch, and never the one real users follow.
+[ -n "${GITHUB_REPOSITORY:-}" ] && echo "$GITHUB_REPOSITORY" > "$STAGE/REPO"
+case "${VERSION:-}" in v[0-9]*-*) echo "test" > "$STAGE/CHANNEL" ;; esac
 
 echo "== Archive"
 case "$TARGET" in

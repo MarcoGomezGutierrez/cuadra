@@ -22,7 +22,7 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements-dev.txt
       - run: pip install -r backend/requirements-dev.txt
-      - run: ruff check app tests --select E,F,I --ignore E501  # rule B7
+      - run: ruff check app tests ../scripts/update --select E,F,I --ignore E501  # rule B7
         working-directory: backend
       - run: python -m pytest -q
         working-directory: backend
@@ -85,6 +85,7 @@ jobs:
     # A version tag still needs the three systems to pass (rule 25).
     continue-on-error: ${{ matrix.os == 'macos-latest' && !startsWith(github.ref, 'refs/tags/') }}
     steps:
+      - uses: actions/checkout@v6
       - uses: actions/download-artifact@v7
         with:
           name: bundles
@@ -122,3 +123,12 @@ jobs:
           } finally {
             & "$root\app\scripts\stop.ps1"
           }
+
+      - name: Update smoke test (Linux and macOS)
+        if: runner.os != 'Windows'
+        run: bash packaging/smoke-update.sh "bundles/${{ matrix.bundle }}"
+
+      - name: Update smoke test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./packaging/smoke-update.ps1 -Bundle "bundles/${{ matrix.bundle }}"

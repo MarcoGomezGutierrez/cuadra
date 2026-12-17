@@ -1,0 +1,81 @@
+name: Update metadata
+
+# Every day: renew the short expiries of the signed update metadata (timestamp, snapshot, targets) with the CI key, and check
+# how long is left on the root, which only the owner can renew (docs/key-rotation.md). When the root is within 60, 30, 14 or 7
+# days of expiry an issue is opened once per threshold, and at 7 days or less this job fails so GitHub also sends an e-mail.
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [feature/self-update]   # TEMPORARY, to try the workflow before it reaches the default branch. Remove before merging.
+
+permissions:
+  contents: write
+  issues: write
+
+# The signing key only reaches the steps below. Nothing here runs code from a pull request.
+concurrency: update-metadata
+
+jobs:
+  renew:
+    # The temporary push trigger may only touch the test channel, never the production key.
+    if: github.event_name != 'push' || matrix.channel == 'test'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [prod, test]
+    steps:
+      - uses: actions/checkout@v6
+      - name: Find the metadata of this channel
+        id: meta
+        run: |
+          if [ "${{ matrix.channel }}" = "test" ]; then
+            echo "branch=update-metadata-test" >> "$GITHUB_OUTPUT"
+            echo "test=true" >> "$GITHUB_OUTPUT"
+            echo "days=--days root=8 --days timestamp=2 --days snapshot=3 --days targets=4" >> "$GITHUB_OUTPUT"
+          else
+            echo "branch=update-metadata" >> "$GITHUB_OUTPUT"
+            echo "test=false" >> "$GITHUB_OUTPUT"
+            echo "days=" >> "$GITHUB_OUTPUT"
+          fi
+          if git ls-remote --exit-code --heads origin "$(grep '^branch=' "$GITHUB_OUTPUT" | cut -d= -f2)" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::The ${{ matrix.channel }} channel has no metadata branch yet: nothing to renew."
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v6
+        if: steps.meta.outputs.exists == 'true'
+        with:
+          ref: ${{ steps.meta.outputs.branch }}
+          path: metadata
+
+      - uses: actions/setup-python@v6
+        if: steps.meta.outputs.exists == 'true'
+        with:
+          python-version: "3.13"
+
+      - name: Renew the short expiries
+        if: steps.meta.outputs.exists == 'true'
+        env:
+          UPDATE_SIGNING_KEY: ${{ steps.meta.outputs.test == 'true' && secrets.UPDATE_SIGNING_KEY_TEST || secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          pip install --quiet -r backend/requirements.txt
+          python scripts/update/ci_tool.py renew --dir metadata ${{ steps.meta.outputs.days }}
+          cd metadata
+          rm -rf .git
+          git init --quiet -b "${{ steps.meta.outputs.branch }}"
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet -m "Renew the expiries"
+          git push --quiet --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/$GITHUB_REPOSITORY" "HEAD:refs/heads/${{ steps.meta.outputs.branch }}"
+
+      - name: Check the expiry of the root
+        if: steps.meta.outputs.exists == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python scripts/update/ci_tool.py check-expiry --dir metadata --repo "$GITHUB_REPOSITORY" --mention "${{ github.repository_owner }}"
