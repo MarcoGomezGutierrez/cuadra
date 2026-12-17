@@ -127,7 +127,7 @@ tr.detail td { padding-top: 0; white-space: normal; font-size: .85rem; }
 .seg-toggle button.on { color: #fff; font-weight: 700; position: relative; }
 .seg-toggle button.on.onsite { background: var(--onsite); border-color: var(--onsite); }
 .seg-toggle button.on.telework { background: var(--telework); border-color: var(--telework); }
-.badge.kind-holiday { color: var(--holiday); } .badge.kind-vacation { color: var(--vacation); } .badge.kind-company_day { color: var(--compensation); }
+.badge.kind-holiday { color: var(--holiday); } .badge.kind-vacation { color: var(--vacation); } .badge.kind-company_day { color: var(--compensation); } .badge.kind-strike { color: var(--absence); }
 .month-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .month-head h2 { margin: 0; }
 button.trash { display: inline-flex; align-items: center; gap: .4rem; border-color: var(--over); color: var(--over); font-weight: 600; }
@@ -165,7 +165,7 @@ button.range-title { min-width: 11rem; font-weight: 700; }
 .kpi-sub { margin-top: auto; padding-top: .2rem; min-height: 1.6rem; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; font-size: .8rem; color: var(--muted); }
 .pills { display: flex; flex-wrap: wrap; gap: .35rem; }
 .pill { padding: .12rem .6rem; border-radius: 999px; font-size: .8rem; font-weight: 600; border: 1px solid currentColor; }
-.pill.vacation { color: var(--vacation); } .pill.holiday { color: var(--holiday); } .pill.open { color: var(--under); }
+.pill.vacation { color: var(--vacation); } .pill.strike { color: var(--absence); } .pill.holiday { color: var(--holiday); } .pill.open { color: var(--under); }
 :root[data-theme="dark"] .pill.vacation { color: #b79cf5; } :root[data-theme="dark"] .pill.holiday { color: #fb923c; }
 .mtile-split.big { height: 12px; border-radius: 6px; }
 .split-legend { display: flex; flex-wrap: wrap; gap: .4rem 1.6rem; font-size: .88rem; }

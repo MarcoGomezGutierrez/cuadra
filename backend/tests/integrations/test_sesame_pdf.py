@@ -178,3 +178,39 @@ def test_a_range_that_ends_the_document_without_its_type_is_refused(sample_text)
     cut = next(i for i, line in enumerate(lines) if RANGE_START.match(line))
     with pytest.raises(AppError, match="sin su tipo"):
         read_days(lines[: cut + 1], date(2026, 3, 1))
+
+
+WITH_PAUSE = """Lunes 02/03/2026 07:30 / 16:35 30 min 08:45h 08:45h 00:00h
+Trabajo - Normal 07:30 / 13:00 — 05:30h Biométrico
+Descanso - Comida (no remunerado) 13:00 / 13:30 30 min — Web
+Trabajo - Teletrabajo 13:30 / 16:35 — 03:05h Web"""
+
+
+def test_a_break_in_minutes_and_its_rest_rows_do_not_count_as_work(sample_text):
+    text = sample_text.replace("""Lunes 02/03/2026 07:30 / 16:35 — 08:45h 08:45h 00:00h
+Trabajo - Normal 07:30 / 13:00 — 05:30h Biométrico
+Trabajo - Teletrabajo 13:20 / 16:35 — 03:15h Web""", WITH_PAUSE)
+    monday = next(d for d in parse(text).days if d.day.day == 2)
+    assert (monday.worked, monday.theoretical, monday.kind) == (525, 525, "none")
+    assert [(s.label, s.minutes) for s in monday.segments] == [("Normal", 330), ("Teletrabajo", 185)]   # la pausa no es un tramo
+
+
+def test_a_break_in_hours_is_still_understood(sample_text):
+    assert parse(sample_text.replace("Lunes 02/03/2026 07:30 / 16:35 — 08:45h", "Lunes 02/03/2026 07:30 / 16:35 00:30h 08:45h"))
+
+
+def test_a_strike_day_is_a_day_without_worked_or_theoretical_time(sample_text):
+    text = sample_text.replace("Lun 09\nFestivo · 1 día — — — — —", "Lunes 09/03/2026\nHuelga (no remunerado) (08:45) — — 00:00h — 00:00h")
+    strike = next(d for d in parse(text).days if d.day.day == 9)
+    assert (strike.kind, strike.worked, strike.theoretical, strike.segments) == ("strike", 0, 0, [])
+
+
+@pytest.mark.parametrize("line", ["Baja médica (no remunerado) (08:45) — — 00:00h — 00:00h", "Martes 10/03/2026 07:30"])
+def test_a_day_line_followed_by_something_unknown_asks_for_a_fix(sample_text, line):
+    with pytest.raises(AppError, match="formato ha cambiado"):
+        parse(sample_text.replace("Lun 09\nFestivo · 1 día — — — — —", "Lunes 09/03/2026\n" + line))
+
+
+def test_a_day_line_at_the_end_without_its_type_asks_for_a_fix(sample_text):
+    with pytest.raises(AppError, match="formato ha cambiado"):
+        parse(sample_text.replace("Martes 10/03/2026 07:30 / — — 00:00h 08:45h -08:45h Biométrico\n", "Martes 10/03/2026\n"))
