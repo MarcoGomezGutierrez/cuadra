@@ -76,11 +76,13 @@ that follow the **test channel**: its own root file (`update_root_test.json`), i
 file), so users cannot end up on it and test keys never touch real releases.
 
 ```
-uv run --with-requirements backend/requirements.txt python scripts/update/owner_tool.py init --channel test --days root=8
+uv run --with-requirements backend/requirements.txt python scripts/update/owner_tool.py init --channel test
 ```
 
-The short expiries (`--days ROLE=N`) bring the 60/30/14/7 day warnings within reach so the reminder issues and the
-failure behaviour can be seen in days. All the other commands take `--channel test` as well. When the test is over, delete the
+The test channel has the same expiries as production (a year for the root) and the same warnings, so it behaves exactly
+like the real one. The title of every warning issue says which channel it is about, `(TEST channel)` or `(PRODUCTION channel)`,
+and the body says whether real users are affected. To see a warning quickly, create the test channel with short expiries
+(`--days ROLE=N`, for example `--days root=8`). All the other commands take `--channel test` as well, for example `rotate --channel test`. When the test is over, delete the
 pre-releases, their tags, the `update-metadata-test` branch and the `UPDATE_SIGNING_KEY_TEST` secret.
 
 ## Yearly ceremony (`rotate`)

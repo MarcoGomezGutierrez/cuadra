@@ -3,7 +3,7 @@
 
     ci_tool.py add-release --dir METADATA --version v2.2.0 [--allow-prerelease] BUNDLE...
     ci_tool.py renew --dir METADATA
-    ci_tool.py check-expiry --dir METADATA --repo OWNER/NAME [--mention LOGIN]
+    ci_tool.py check-expiry --dir METADATA --repo OWNER/NAME [--channel prod|test] [--mention LOGIN]
 
 It can only do what the CI key may do: sign targets, snapshot and timestamp. It cannot touch the root, which is signed by
 the owner (see docs/key-rotation.md). Before signing it checks that the key is the one the published root lists, so a
@@ -28,6 +28,12 @@ KEY_VARIABLE = "UPDATE_SIGNING_KEY"
 THRESHOLDS = (60, 30, 14, 7)
 GUIDE = "docs/key-rotation.md"
 COMMAND = "uv run --with-requirements backend/requirements.txt python scripts/update/owner_tool.py rotate"
+# What each channel is, so a warning says which keys it is about and who is affected.
+CHANNELS = {
+    "prod": ("PRODUCTION", "", "This is the **production** channel: the one real users receive their updates from."),
+    "test": ("TEST", " --channel test", "This is the **test** channel, used only by pre-releases (for example v1.2.3-rc1). Real users are not affected. "
+             "If the tests are over, delete the test channel instead of renewing it (see docs/key-rotation.md)."),
+}
 
 
 class ToolError(Exception):
@@ -110,10 +116,12 @@ def due_threshold(days_left: float, thresholds: tuple[int, ...] = THRESHOLDS) ->
     return min(inside) if inside else None
 
 
-def _warning(title: str, detail: str, repo: str, mention: str) -> tuple[str, str]:
+def _warning(title: str, detail: str, repo: str, mention: str, channel: str) -> tuple[str, str]:
+    label, flag, what = CHANNELS[channel]
     guide = f"https://github.com/{repo}/blob/HEAD/{GUIDE}"
     who = f"@{mention} " if mention else ""
-    return title, f"{who}{detail}\n\nHow to do it, step by step: {guide}\n\nThe command, from the repository folder:\n\n```\n{COMMAND}\n```\n"
+    return (f"Update metadata ({label} channel): {title}",
+            f"{who}{detail}\n\n{what}\n\nHow to do it, step by step: {guide}\n\nThe command, from the repository folder:\n\n```\n{COMMAND}{flag}\n```\n")
 
 
 def cmd_check_expiry(args: argparse.Namespace, issues: Issues, out: Callable[[str], None]) -> int:
@@ -125,23 +133,23 @@ def cmd_check_expiry(args: argparse.Namespace, issues: Issues, out: Callable[[st
     for role in ("timestamp", "snapshot", "targets"):
         if status[role]["days_left"] < 0:
             failing = True
-            title, body = _warning("Update metadata: the short expiries are not being renewed",
+            title, body = _warning("the short expiries are not being renewed",
                                    f"The {role} metadata has expired, so apps cannot check for updates. The daily renewal in "
                                    "`update-metadata.yml` is not running (GitHub disables scheduled workflows after 60 days "
-                                   "without activity), or its signing key was rotated without updating the secret.", args.repo, args.mention)
+                                   "without activity), or its signing key was rotated without updating the secret.", args.repo, args.mention, args.channel)
             if not issues.exists(title):
                 issues.create(title, body)
             out(f"{role} has expired")
             break
     threshold = due_threshold(root["days_left"], thresholds)
-    out(f"root v{root['version']} expires in {root['days_left']:.0f} days")
+    out(f"[{args.channel}] root v{root['version']} expires in {root['days_left']:.0f} days")
     if threshold is not None:
         expired = root["days_left"] < 0
         title, body = _warning(
-            f"Update metadata: the root has EXPIRED (root v{root['version']})" if expired
-            else f"Update metadata: the root expires within {threshold} days (root v{root['version']})",
+            f"the root has EXPIRED (root v{root['version']})" if expired
+            else f"the root expires within {threshold} days (root v{root['version']})",
             "Apps stop updating when the root expires (nothing unverified is ever installed). Renew it before that date."
-            if not expired else "Apps can no longer check for updates until the root is renewed.", args.repo, args.mention)
+            if not expired else "Apps can no longer check for updates until the root is renewed.", args.repo, args.mention, args.channel)
         if not issues.exists(title):
             issues.create(title, body)
             out(f"Opened: {title}")
@@ -171,6 +179,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.choices["add-release"].add_argument("bundles", nargs="+")
     sub.choices["check-expiry"].add_argument("--repo", required=True)
     sub.choices["check-expiry"].add_argument("--mention", default="")
+    sub.choices["check-expiry"].add_argument("--channel", choices=list(CHANNELS), default="prod", help="which channel the metadata belongs to; it goes in the warning")
     sub.choices["check-expiry"].add_argument("--thresholds", type=lambda text: [int(x) for x in text.split(",")], default=list(THRESHOLDS))
     return parser
 

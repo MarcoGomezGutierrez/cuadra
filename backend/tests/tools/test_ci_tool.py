@@ -92,9 +92,9 @@ def make_root_expire_in(update_repo, days):
     tufkit.publish_root(update_repo.dir, tufkit.next_root(update_repo.root, update_repo.root_key, update_repo.ci_key, days=days), update_repo.ci_key)
 
 
-def check(update_repo, issues, mention="owner"):
+def check(update_repo, issues, mention="owner", *channel):
     output = []
-    code = ci_tool.main(["check-expiry", "--dir", str(update_repo.dir), "--repo", "o/r", "--mention", mention], issues=issues, out=output.append)
+    code = ci_tool.main(["check-expiry", "--dir", str(update_repo.dir), "--repo", "o/r", "--mention", mention, *channel], issues=issues, out=output.append)
     return code, "\n".join(output)
 
 
@@ -119,6 +119,16 @@ def test_the_issue_mentions_the_owner_links_the_guide_and_gives_the_command(upda
     check(update_repo, issues, mention="the-owner")
     body = issues.created[0][1]
     assert body.startswith("@the-owner ") and "docs/key-rotation.md" in body and "owner_tool.py rotate" in body
+
+
+def test_the_warning_says_which_channel_it_is_about_and_who_is_affected(update_repo):
+    make_root_expire_in(update_repo, 20)
+    prod, test = FakeIssues(), FakeIssues()
+    check(update_repo, prod)
+    check(update_repo, test, "owner", "--channel", "test")
+    assert "(PRODUCTION channel)" in prod.created[0][0] and "real users receive" in prod.created[0][1] and "--channel test" not in prod.created[0][1]
+    assert "(TEST channel)" in test.created[0][0] and "Real users are not affected" in test.created[0][1] and "owner_tool.py rotate --channel test" in test.created[0][1]
+    assert prod.created[0][0] != test.created[0][0]            # un aviso de cada canal, aunque caduquen a la vez
 
 
 def test_each_threshold_and_each_root_version_gets_its_own_issue(update_repo):

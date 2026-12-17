@@ -33,11 +33,9 @@ jobs:
           if [ "${{ matrix.channel }}" = "test" ]; then
             echo "branch=update-metadata-test" >> "$GITHUB_OUTPUT"
             echo "test=true" >> "$GITHUB_OUTPUT"
-            echo "days=--days root=8 --days timestamp=2 --days snapshot=3 --days targets=4" >> "$GITHUB_OUTPUT"
           else
             echo "branch=update-metadata" >> "$GITHUB_OUTPUT"
             echo "test=false" >> "$GITHUB_OUTPUT"
-            echo "days=" >> "$GITHUB_OUTPUT"
           fi
           if git ls-remote --exit-code --heads origin "$(grep '^branch=' "$GITHUB_OUTPUT" | cut -d= -f2)" >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
@@ -64,7 +62,7 @@ jobs:
           UPDATE_DEPLOY_KEY: ${{ secrets.UPDATE_DEPLOY_KEY }}
         run: |
           pip install --quiet -r backend/requirements.txt
-          python scripts/update/ci_tool.py renew --dir metadata ${{ steps.meta.outputs.days }}
+          python scripts/update/ci_tool.py renew --dir metadata
           scripts/update/push_metadata.sh metadata "${{ steps.meta.outputs.branch }}" "Renew the expiries"
 
       - name: Check the expiry of the root
@@ -72,4 +70,4 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python scripts/update/ci_tool.py check-expiry --dir metadata --repo "$GITHUB_REPOSITORY" --mention "${{ github.repository_owner }}"
+          python scripts/update/ci_tool.py check-expiry --dir metadata --channel "${{ matrix.channel }}" --repo "$GITHUB_REPOSITORY" --mention "${{ github.repository_owner }}"
