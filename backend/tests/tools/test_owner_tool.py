@@ -323,3 +323,19 @@ def test_the_language_is_asked_once_when_the_option_is_missing(tmp_path):
     assert init(session) == 0
     assert session.asked_language == 1 and "What: the root signing key" in session.text
     assert owner_tool.root_key_note(owner_tool.CHANNELS["prod"], "cuadra-key-1:x", date(2026, 12, 17), 365, "es").count("CADUCA: 2027-12-17") == 1
+
+
+def test_the_renew_command_in_the_note_keeps_the_chosen_language(tmp_path):
+    session = Session(tmp_path)
+    assert session.run("deploy-key", "--lang", "es") == 0
+    assert "owner_tool.py deploy-key --lang es" in session.text
+    assert "owner_tool.py rotate --channel prod --lang es" in owner_tool.root_key_note(owner_tool.CHANNELS["prod"], "k", date(2026, 12, 17), 365, "es")
+
+
+def test_rotate_reminds_to_update_the_expiry_date_in_the_note(tmp_path):
+    session = Session(tmp_path)
+    init(session)
+    root_text = session.printed_keys()[0]
+    session.output.clear()
+    assert session.run("rotate", answers=[root_text]) == 0
+    assert "update the EXPIRES date in the note of the root key" in session.text

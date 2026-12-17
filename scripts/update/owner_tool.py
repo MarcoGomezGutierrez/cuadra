@@ -205,7 +205,7 @@ NOTES = {
 def root_key_note(channel: Channel, key_line: str, today: date, root_days: int, lang: str = "en") -> str:
     """The text for the password manager: the key plus what it is, where it is used and how to renew it."""
     n = NOTES[lang]
-    command = f"{RENEW} rotate --channel {channel.name}"
+    command = f"{RENEW} rotate --channel {channel.name} --lang {lang}"
     return "\n\n".join([
         n["root_title"].format(channel=channel.name),
         key_line,
@@ -221,7 +221,7 @@ def deploy_key_note(private_key: str, repo: str, title: str, today: date, lang: 
         private_key.strip(),
         "\n".join([n["deploy_what"], n["deploy_dates"].format(today=f"{today:%Y-%m-%d}", rotate=f"{today + timedelta(days=DEPLOY_ROTATE_DAYS):%Y-%m-%d}"),
                    n["deploy_where"].format(repo=repo, title=title, secret=DEPLOY_SECRET),
-                   n["deploy_renew"].format(command=f"{RENEW} deploy-key"), n["deploy_guide"]]),
+                   n["deploy_renew"].format(command=f"{RENEW} deploy-key --lang {lang}"), n["deploy_guide"]]),
     ]) + "\n"
 
 
@@ -287,6 +287,8 @@ def cmd_rotate(ctx: Context, args: argparse.Namespace, revoke: bool = False) -> 
     tufkit.publish_root(work, root, new_ci, days=ctx.days)
     ctx.publisher.publish(work, f"Root version {root.signed.version}: new CI key" + (" (revocation)" if revoke else ""))
     _report(ctx, work, "The leaked CI key no longer works." if revoke else "Renewed.")
+    expires = tufkit.status(work)["root"]["expires"]
+    ctx.out(f"\nThe root now expires on {expires:%Y-%m-%d}: update the EXPIRES date in the note of the root key in your password manager.")
 
 
 def cmd_revoke(ctx: Context, args: argparse.Namespace) -> None:
