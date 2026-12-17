@@ -18,6 +18,8 @@ DEFAULTS: dict[str, dict] = {
     # Márgenes del teletrabajo: puntos por encima del objetivo antes de ponerse en rojo; el aviso de «muy por debajo»
     # solo aplica si el objetivo supera low_target_above y el valor está low_gap puntos por debajo.
     "telework": {"amber_margin": 5, "low_target_above": 50, "low_gap": 15},
+    # Actualizaciones desde la app: comprobar al abrir (por defecto sí) y la versión que el usuario pidió no volver a ver.
+    "updates": {"check_on_start": True, "dismissed_version": ""},
     "calendar": {"url": "", "keywords": ["vacaciones", "ausencia", "baja", "permiso", "festivo"]},
 }
 

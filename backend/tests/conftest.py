@@ -87,3 +87,79 @@ def sample_text():
 @pytest.fixture()
 def pdf():
     return build_pdf
+
+
+# --- Metadatos firmados de actualización: una carpeta real servida por HTTP local, para usar el cliente de verdad ---
+import functools  # noqa: E402
+import http.server  # noqa: E402
+import sys  # noqa: E402
+import threading  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "update"))
+import tufkit  # noqa: E402
+
+
+class _Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def serve(directory: Path):
+    """Sirve una carpeta por HTTP local. Devuelve (servidor, url); el que llama lo para con server.shutdown()."""
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Quiet, directory=str(directory)))
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
+    return server, f"http://127.0.0.1:{server.server_port}"
+
+
+class UpdateRepo:
+    """Carpeta de metadatos + servidor HTTP local + las claves de prueba. `fresh_state()` es una app recién instalada."""
+
+    def __init__(self, tmp_path: Path, generation: int = 1):
+        self.dir = tmp_path / "repo"
+        self.dir.mkdir(parents=True)
+        self.tmp = tmp_path
+        self.root_key = tufkit.new_signer()
+        self.ci_key = tufkit.new_signer()
+        self.root = tufkit.new_root(self.root_key, self.ci_key, generation_number=generation)
+        tufkit.init_repo(self.dir, self.root, self.ci_key)
+        self.first_root = tufkit.root_bytes(self.dir, 1)
+        self.server, self.url = serve(self.dir)
+        self._states = 0
+
+    def fresh_state(self) -> Path:
+        self._states += 1
+        return self.tmp / f"state{self._states}"
+
+    def release(self, version: str, bundle: str = "cuadra-linux-x64.tar.gz", content: bytes = b"bundle", signer=None) -> Path:
+        path = self.tmp / f"{version}-{bundle}"
+        path.write_bytes(content)
+        tufkit.add_release(self.dir, signer or self.ci_key, version, {bundle: path})
+        return path
+
+    def stop(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
+@pytest.fixture()
+def update_repo(tmp_path):
+    repo = UpdateRepo(tmp_path)
+    yield repo
+    repo.stop()
+
+
+@pytest.fixture()
+def served():
+    """serve(directorio) -> url, y al terminar la prueba para todos los servidores que arrancó."""
+    servers = []
+
+    def start(directory):
+        server, url = serve(directory)
+        servers.append(server)
+        return url
+
+    yield start
+    for server in servers:
+        server.shutdown()
+        server.server_close()

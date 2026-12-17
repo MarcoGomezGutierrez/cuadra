@@ -9,3 +9,6 @@ PyJWT==2.15.0
 cryptography==50.0.1
 tzdata==2026.6
 pypdf==7.3.1
+tuf==7.0.1
+securesystemslib==1.6.0
+urllib3==2.8.1
