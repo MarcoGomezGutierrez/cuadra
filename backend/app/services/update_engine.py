@@ -21,15 +21,17 @@ def bundle_file(system: str, machine: str) -> str | None:
     return f"cuadra-{suffix}" if suffix else None
 
 
-def offer(installed: str | None, latest: str | None, dismissed: str = "", manual: bool = False) -> str | None:
-    """La versión que se ofrece, o None.
-
-    Nunca en una compilación de desarrollo, nunca una versión igual o anterior a la instalada. La comprobación
-    automática tampoco ofrece la versión descartada; la manual sí (el usuario lo pide) y una versión más nueva que la
-    descartada se ofrece siempre.
-    """
+def offer(installed: str | None, latest: str | None) -> str | None:
+    """La versión que hay para instalar, o None: nunca en una compilación de desarrollo ni una igual o anterior a la instalada."""
     if is_development(installed) or not latest or not is_newer(latest, installed):
         return None
-    if not manual and dismissed and normalize(latest) == normalize(dismissed):
-        return None
     return normalize(latest)
+
+
+def muted(offered: str, dismissed: str, manual: bool) -> bool:
+    """Si el aviso de esta versión se calla: el usuario la descartó y la comprobación es la automática.
+
+    La versión sigue existiendo (el indicador del menú se queda hasta que se instale); solo se calla la ventana que pregunta.
+    La comprobación manual no calla nada, y una versión más nueva que la descartada vuelve a preguntar.
+    """
+    return not manual and bool(dismissed) and normalize(offered) == normalize(dismissed)

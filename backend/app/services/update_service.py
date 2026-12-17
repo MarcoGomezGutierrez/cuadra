@@ -120,11 +120,13 @@ def check(db: Session, manual: bool = False) -> dict:
         if manual:
             raise
         return {**base, "state": "unavailable", "code": error.code}
-    offered = update_engine.offer(installed, release.version if release else None, options["dismissed_version"], manual)
-    result = {**base, "state": "available" if offered else "up_to_date", "version": offered,
+    offered = update_engine.offer(installed, release.version if release else None)
+    result = {**base, "state": "available" if offered else "up_to_date", "version": offered, "muted": False,
               "checked_at": dates.now().isoformat()}
     if offered:
-        result["notes"] = releases.notes(repo, offered)
+        result["muted"] = update_engine.muted(offered, options["dismissed_version"], manual)
+        if not result["muted"]:
+            result["notes"] = releases.notes(repo, offered)
     return result
 
 
@@ -163,7 +165,7 @@ def install(db: Session) -> dict:
     try:
         repo, channel, root = configuration
         release = _release(repo, channel, root, force=True)
-        offered = update_engine.offer(installed, release.version if release else None, manual=True)
+        offered = update_engine.offer(installed, release.version if release else None)
         if release is None or offered is None:
             raise _refuse(409, "No hay una versión nueva.", "There is no newer version.", "update_none")
         _stage(repo, release, offered)

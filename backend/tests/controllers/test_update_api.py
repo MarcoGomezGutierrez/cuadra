@@ -83,14 +83,18 @@ def test_no_release_published_yet_means_up_to_date(client, installed):
     assert check(client).json()["state"] == "up_to_date"
 
 
-def test_a_dismissed_version_mutes_the_automatic_check_only(client, installed):
+def test_a_dismissed_version_stays_available_but_mutes_the_automatic_prompt(client, installed):
     installed.repo.release("2.2.0")
+    assert check(client).json()["muted"] is False
     assert client.post("/api/update/dismiss", json={"version": "v2.2.0"}, headers=H).json()["dismissed_version"] == "2.2.0"
-    assert check(client).json()["state"] == "up_to_date"
-    assert check(client, manual=True).json()["version"] == "2.2.0"
+    automatic = check(client).json()
+    assert automatic["state"] == "available" and automatic["version"] == "2.2.0"   # el indicador del menú sigue sabiéndolo
+    assert automatic["muted"] is True and automatic["notes"] == ""                  # pero la ventana se calla
+    assert check(client, manual=True).json()["muted"] is False
     installed.repo.release("2.3.0")
     update_service.forget()
-    assert check(client).json()["version"] == "2.3.0"          # una versión más nueva vuelve a avisar
+    newer = check(client).json()
+    assert newer["version"] == "2.3.0" and newer["muted"] is False                  # una versión más nueva vuelve a preguntar
 
 
 def test_dismissing_something_that_is_not_a_version_is_refused(client, installed):
