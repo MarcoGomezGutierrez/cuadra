@@ -59,3 +59,6 @@ try {
     Start-Sleep -Seconds 1
     Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
 }
+# An assertion that fails throws and never gets here. Without this the exit code would be the one of the last program run
+# (the broken version of the rollback test), and the CI would fail a test that passed.
+exit 0
