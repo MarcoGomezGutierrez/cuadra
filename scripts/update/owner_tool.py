@@ -74,10 +74,12 @@ class Publisher:
 
 
 def _run(*command: str, cwd: Path | None = None, stdin: str | None = None) -> str:
-    result = subprocess.run(command, cwd=cwd, input=stdin, capture_output=True, text=True, check=False)
+    # Bytes in and out: in text mode Windows turns every \n of the input into \r\n, and a key with those cannot be read by ssh.
+    result = subprocess.run(command, cwd=cwd, input=stdin.encode() if stdin is not None else None, capture_output=True, check=False)
+    out, err = result.stdout.decode(errors="replace"), result.stderr.decode(errors="replace")
     if result.returncode != 0:
-        raise ToolError(f"`{' '.join(command[:3])}` failed: {result.stderr.strip() or result.stdout.strip()}")
-    return result.stdout
+        raise ToolError(f"`{' '.join(command[:3])}` failed: {err.strip() or out.strip()}")
+    return out
 
 
 class GitHubPublisher(Publisher):

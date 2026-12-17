@@ -10,7 +10,8 @@ folder="$1"; branch="$2"; message="$3"
 
 key="$(mktemp)"
 trap 'rm -f "$key"' EXIT
-printf '%s\n' "$UPDATE_DEPLOY_KEY" > "$key"
+# tr: a secret saved from Windows can carry CRLF line ends, which ssh refuses to read
+printf '%s\n' "$UPDATE_DEPLOY_KEY" | tr -d '\r' > "$key"
 chmod 600 "$key"
 
 cd "$folder"

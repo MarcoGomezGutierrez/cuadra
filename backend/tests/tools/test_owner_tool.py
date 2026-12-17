@@ -297,3 +297,10 @@ def test_the_github_publisher_adds_the_new_deploy_key_before_removing_the_old_on
     assert verbs == ["", "POST", "DELETE"]                                # lista, añade la nueva, borra solo la antigua nuestra
     assert any(c[:3] == ("gh", "secret", "set") and c[3] == owner_tool.DEPLOY_SECRET for c in calls)
     assert calls[-1][-1] == "repos/owner/repo/keys/7"
+
+
+def test_input_reaches_the_command_with_its_line_ends_untouched():
+    """On Windows the text mode of subprocess turned \\n into \\r\\n and the stored deploy key could not be read by ssh."""
+    import sys
+    out = owner_tool._run(sys.executable, "-c", "import sys; print(repr(sys.stdin.buffer.read()))", stdin="a\nb\n")
+    assert out.strip() == "b'a\\nb\\n'"
