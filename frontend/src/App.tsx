@@ -5,6 +5,7 @@ import { type Language, setLanguage, t, useLanguage } from './i18n'
 import LanguageSelect from './LanguageSelect'
 import Allocations from './pages/Allocations'
 import Attendance from './pages/Attendance'
+import CalendarView from './pages/CalendarView'
 import Telework from './pages/Telework'
 import Config from './pages/Config'
 import HistoryPage from './pages/History'
@@ -59,6 +60,7 @@ async function saveLanguage(code: Language) {
 const links = (): [string, [string, string][]][] => [
   [t.nav.daily, [['/', t.nav.planning], ['/informes', t.nav.reports], ['/teletrabajo', t.nav.telework]]],
   [t.nav.management, [['/proyectos', t.nav.projects], ['/asignaciones', t.nav.allocations], ['/fichajes', t.nav.attendance], ['/historico', t.nav.history]]],
+  [t.nav.utilities, [['/calendario', t.nav.calendar]]],
   [t.nav.settings, [['/configuracion', t.nav.config], ['/tutorial', t.nav.tutorial]]],
 ]
 
@@ -118,6 +120,7 @@ export default function App() {
           <Route path="/fichajes/:year?/:month?" element={<Attendance />} />
           <Route path="/teletrabajo" element={<Telework />} />
           <Route path="/historico" element={<HistoryPage />} />
+          <Route path="/calendario" element={<CalendarView />} />
           <Route path="/configuracion/:tab?" element={<Config />} />
           <Route path="/tutorial" element={<Tutorial />} />
           <Route path="*" element={<Planning />} />

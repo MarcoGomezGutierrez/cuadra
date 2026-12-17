@@ -15,7 +15,7 @@ const en: Dictionary = {
   status: { ok: 'On track', over: 'Over', under: 'Well below', none: 'Not assigned' },
   bar: (logged, target) => `${logged} of ${target}`,
   nav: {
-    daily: 'Daily', management: 'Management', settings: 'Settings', planning: 'Planning', reports: 'Reports', projects: 'Projects',
+    daily: 'Daily', management: 'Management', utilities: 'Utilities', calendar: 'Calendar', settings: 'Settings', planning: 'Planning', reports: 'Reports', projects: 'Projects',
     allocations: 'Allocations', attendance: 'Attendance', telework: 'Telework', history: 'History', config: 'Configuration', tutorial: 'Tutorial', logout: 'Log out',
   },
   login: {
@@ -507,6 +507,14 @@ const en: Dictionary = {
     },
     preferences: { unsavedTitle: 'Unsaved changes', unsavedText: 'You changed the preferences and did not save them. If you leave, they will be discarded and the saved values will be restored.', discard: 'Discard changes', stay: 'Keep editing', title: 'Appearance', theme: 'Theme', light: 'Light', dark: 'Dark', accent: 'Main colour', sidebar: 'Side menu colour' },
     security: { title: 'Change password', current: 'Current', new: 'New', change: 'Change', changed: 'Password changed.' },
+  },
+  calendarView: {
+    title: 'Calendar', subtitle: 'Holidays, vacation and absences at a glance. Click a day to see its notes and what Sesame says.',
+    configure: 'Set up days', pickDay: 'Click a day to see its notes and what is linked with Sesame.',
+    calendarSection: 'Calendar', sesameSection: 'Clock-ins (Sesame)', notes: 'Notes', noNotes: 'No notes.', weekend: 'Weekend', workday: 'Working day, not marked',
+    reducedLegend: 'Reduced hours', reducedDay: (name, hours) => `Reduced hours: ${name} (${hours} a day)`,
+    noPdf: 'This month has no PDF loaded.', goAttendance: 'Go to Attendance', noRow: 'Sesame has no clock-ins on this day.', draft: 'Month loaded as a draft: not validated yet.',
+    worked: 'Worked', theoretical: 'Expected', clock: 'In and out',
   },
   calendar: {
     title: (year) => `${year} calendar`, previousYear: 'Previous year', thisYear: 'This year', nextYear: 'Next year',

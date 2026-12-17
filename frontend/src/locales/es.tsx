@@ -14,7 +14,7 @@ const es = {
   status: { ok: 'En margen', over: 'Excedido', under: 'Muy por debajo', none: 'Sin asignación' },
   bar: (logged: string, target: string) => `${logged} de ${target}`,
   nav: {
-    daily: 'Día a día', management: 'Gestión', settings: 'Ajustes', planning: 'Planificación', reports: 'Informes', projects: 'Proyectos',
+    daily: 'Día a día', management: 'Gestión', utilities: 'Utilidades', calendar: 'Calendario', settings: 'Ajustes', planning: 'Planificación', reports: 'Informes', projects: 'Proyectos',
     allocations: 'Asignaciones', attendance: 'Fichajes', telework: 'Teletrabajo', history: 'Histórico', config: 'Configuración', tutorial: 'Tutorial', logout: 'Cerrar sesión',
   },
   login: {
@@ -506,6 +506,14 @@ const es = {
     },
     preferences: { unsavedTitle: 'Cambios sin guardar', unsavedText: 'Has cambiado las preferencias y no las has guardado. Si sales, se descartarán y se volverá a los valores guardados.', discard: 'Descartar cambios', stay: 'Seguir editando', title: 'Apariencia', theme: 'Tema', light: 'Claro', dark: 'Oscuro', accent: 'Color principal', sidebar: 'Color del menú lateral' },
     security: { title: 'Cambiar contraseña', current: 'Actual', new: 'Nueva', change: 'Cambiar', changed: 'Contraseña cambiada.' },
+  },
+  calendarView: {
+    title: 'Calendario', subtitle: 'Festivos, vacaciones y ausencias de un vistazo. Pulsa un día para ver sus notas y lo que dice Sesame.',
+    configure: 'Configurar días', pickDay: 'Pulsa un día para ver sus notas y lo vinculado con Sesame.',
+    calendarSection: 'Calendario', sesameSection: 'Fichajes (Sesame)', notes: 'Notas', noNotes: 'Sin notas.', weekend: 'Fin de semana', workday: 'Día laborable sin marcar',
+    reducedLegend: 'Jornada reducida', reducedDay: (name: string, hours: string) => `Jornada reducida: ${name} (${hours} al día)`,
+    noPdf: 'Este mes no tiene el PDF cargado.', goAttendance: 'Ir a Fichajes', noRow: 'Sesame no tiene fichajes este día.', draft: 'Mes cargado como borrador: aún sin validar.',
+    worked: 'Trabajado', theoretical: 'Teórico', clock: 'Entrada y salida',
   },
   calendar: {
     title: (year: number) => `Calendario ${year}`, previousYear: 'Año anterior', thisYear: 'Este año', nextYear: 'Año siguiente',
