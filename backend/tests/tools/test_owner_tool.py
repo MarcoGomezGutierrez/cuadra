@@ -1,6 +1,7 @@
 """La herramienta del propietario de punta a punta, con la publicación y el secreto sustituidos por dobles."""
 import shutil
 import subprocess
+from datetime import date
 from pathlib import Path
 
 import owner_tool
@@ -20,6 +21,7 @@ class FakePublisher(owner_tool.Publisher):
         self.remote = tmp_path / "remote"
         self.remote.mkdir()
         self.secret = None
+        self.deploy = None
         self.pushes = 0
         self.fail_push = False
         self._tmp = tmp_path
@@ -38,6 +40,10 @@ class FakePublisher(owner_tool.Publisher):
 
     def set_secret(self, value):
         self.secret = value
+
+    def replace_deploy_key(self, title, public_key, private_key):
+        self.deploy = {"title": title, "public": public_key, "private": private_key}
+        return "owner/repo"
 
 
 class Session:
@@ -251,3 +257,43 @@ def test_the_github_publisher_replaces_the_branch_with_a_single_commit(tmp_path,
     assert sorted(p.name for p in Path(fetched).iterdir() if p.name != ".git") == ["2.root.json"]
     count = subprocess.run(["git", "rev-list", "--count", "update-metadata-test"], cwd=bare, capture_output=True, text=True, check=True)
     assert count.stdout.strip() == "1"
+
+
+def test_the_root_key_note_says_when_the_key_expires_and_how_to_renew_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(owner_tool, "dates_today", lambda: date(2026, 12, 17))
+    session = Session(tmp_path)
+    assert init(session, "--channel", "test", "--days", "root=8") == 0
+    assert "EXPIRES: 2026-12-25" in session.text                       # hoy + 8 días, para guardar la fecha
+    assert "owner_tool.py rotate --channel test" in session.text and "docs/key-rotation.md" in session.text
+
+
+def test_deploy_key_registers_the_public_half_stores_the_private_one_and_prints_a_note_without_expiring_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(owner_tool, "dates_today", lambda: date(2026, 12, 17))
+    session = Session(tmp_path)
+    assert session.run("deploy-key") == 0
+    registered = session.publisher.deploy
+    assert registered["public"].startswith("ssh-ed25519 ") and registered["private"].startswith("-----BEGIN OPENSSH PRIVATE KEY-----")
+    assert "[2026-12-17]" in registered["title"] and "owner_tool.py deploy-key" in registered["title"]  # la nota: de dónde rotarla
+    assert "Rotate it by 2027-12-17" in session.text and "owner_tool.py deploy-key" in session.text
+    assert session.text.count("BEGIN OPENSSH PRIVATE KEY") == 1        # la privada, una sola vez y dentro de la nota
+
+
+def test_the_github_publisher_adds_the_new_deploy_key_before_removing_the_old_one(tmp_path, monkeypatch):
+    calls = []
+
+    def fake_run(*command, cwd=None, stdin=None):
+        calls.append(command)
+        if command[:2] == ("gh", "repo"):
+            return "owner/repo\n"
+        if command[:3] == ("gh", "api", "repos/owner/repo/keys"):
+            return '[{"id": 7, "title": "Cuadra update metadata old"}, {"id": 9, "title": "someone else"}]'
+        return ""
+
+    monkeypatch.setattr(owner_tool, "_run", fake_run)
+    publisher = owner_tool.GitHubPublisher.__new__(owner_tool.GitHubPublisher)
+    publisher.repo_dir = tmp_path
+    assert publisher.replace_deploy_key("Cuadra update metadata new", "ssh-ed25519 AAAA", "PRIVATE") == "owner/repo"
+    verbs = [c[3] if c[2] == "-X" else "" for c in calls if c[1] == "api"]
+    assert verbs == ["", "POST", "DELETE"]                                # lista, añade la nueva, borra solo la antigua nuestra
+    assert any(c[:3] == ("gh", "secret", "set") and c[3] == owner_tool.DEPLOY_SECRET for c in calls)
+    assert calls[-1][-1] == "repos/owner/repo/keys/7"

@@ -87,14 +87,9 @@ jobs:
         if: steps.channel.outputs.enabled == 'true'
         env:
           UPDATE_SIGNING_KEY: ${{ steps.channel.outputs.test == 'true' && secrets.UPDATE_SIGNING_KEY_TEST || secrets.UPDATE_SIGNING_KEY }}
+          UPDATE_DEPLOY_KEY: ${{ secrets.UPDATE_DEPLOY_KEY }}
         run: |
           pip install --quiet -r backend/requirements.txt
           python scripts/update/ci_tool.py add-release --dir metadata --version "$GITHUB_REF_NAME" ${{ steps.channel.outputs.flags }} \
             dist/cuadra-windows-x64.zip dist/cuadra-macos-arm64.tar.gz dist/cuadra-linux-x64.tar.gz
-          cd metadata
-          rm -rf .git
-          git init --quiet -b "${{ steps.channel.outputs.branch }}"
-          git add -A
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit --quiet -m "Publish $GITHUB_REF_NAME"
-          git push --quiet --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/$GITHUB_REPOSITORY" "HEAD:refs/heads/${{ steps.channel.outputs.branch }}"
+          scripts/update/push_metadata.sh metadata "${{ steps.channel.outputs.branch }}" "Publish $GITHUB_REF_NAME"

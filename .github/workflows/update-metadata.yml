@@ -61,16 +61,11 @@ jobs:
         if: steps.meta.outputs.exists == 'true'
         env:
           UPDATE_SIGNING_KEY: ${{ steps.meta.outputs.test == 'true' && secrets.UPDATE_SIGNING_KEY_TEST || secrets.UPDATE_SIGNING_KEY }}
+          UPDATE_DEPLOY_KEY: ${{ secrets.UPDATE_DEPLOY_KEY }}
         run: |
           pip install --quiet -r backend/requirements.txt
           python scripts/update/ci_tool.py renew --dir metadata ${{ steps.meta.outputs.days }}
-          cd metadata
-          rm -rf .git
-          git init --quiet -b "${{ steps.meta.outputs.branch }}"
-          git add -A
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit --quiet -m "Renew the expiries"
-          git push --quiet --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/$GITHUB_REPOSITORY" "HEAD:refs/heads/${{ steps.meta.outputs.branch }}"
+          scripts/update/push_metadata.sh metadata "${{ steps.meta.outputs.branch }}" "Renew the expiries"
 
       - name: Check the expiry of the root
         if: steps.meta.outputs.exists == 'true'

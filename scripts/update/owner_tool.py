@@ -3,30 +3,39 @@
 
     uv run --with-requirements backend/requirements.txt python scripts/update/owner_tool.py <command>
 
-Commands: init, status, rotate, revoke-ci-key, rotate-root. The guide is docs/key-rotation.md.
+Commands: init, status, rotate, revoke-ci-key, rotate-root, deploy-key. The guide is docs/key-rotation.md.
 
 Keys: a key is typed or pasted with hidden input, never taken as an argument (arguments stay in the shell history),
 never written to disk and never printed, except the new root key, shown once by `init` and `rotate-root` so it can be
 saved in a password manager (the tool then makes the owner paste it back and checks that it signs). The CI key is
-created here and goes straight to the repository secret; it is never shown.
+created here and goes straight to the repository secret; it is never shown. The deploy key (the SSH key the workflows push
+the metadata with) is shown once as well, only so it can be kept in the password manager: it can always be replaced.
 """
 from __future__ import annotations
 
 import argparse
 import getpass
+import json
 import shutil
 import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Callable
 
 import tufkit
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from tuf.api.metadata import Metadata
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ATTEMPTS = 3
+DEPLOY_SECRET = "UPDATE_DEPLOY_KEY"  # repository secret with the private half of the deploy key
+DEPLOY_TITLE = "Cuadra update metadata, pushed by CI. Rotate with: owner_tool.py deploy-key (docs/key-rotation.md)"
+DEPLOY_ROTATE_DAYS = 365
+DEPLOY_PREFIX = "Cuadra update metadata"  # tells the keys of this tool from any other deploy key
 
 
 @dataclass(frozen=True)
@@ -57,6 +66,10 @@ class Publisher:
         raise NotImplementedError
 
     def set_secret(self, value: str) -> None:
+        raise NotImplementedError
+
+    def replace_deploy_key(self, title: str, public_key: str, private_key: str) -> str:
+        """Registers the new deploy key, stores its private half, then removes the older ones. Returns the repository name."""
         raise NotImplementedError
 
 
@@ -94,6 +107,17 @@ class GitHubPublisher(Publisher):
     def set_secret(self, value: str) -> None:
         _run("gh", "secret", "set", self.channel.secret, stdin=value, cwd=self.repo_dir)
 
+    def replace_deploy_key(self, title: str, public_key: str, private_key: str) -> str:
+        repo = _run("gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner", cwd=self.repo_dir).strip()
+        older = [key["id"] for key in json.loads(_run("gh", "api", f"repos/{repo}/keys", cwd=self.repo_dir))
+                 if key["title"].startswith(DEPLOY_PREFIX)]
+        _run("gh", "api", "-X", "POST", f"repos/{repo}/keys", "-f", f"title={title}", "-f", f"key={public_key}", "-F", "read_only=false",
+             cwd=self.repo_dir)
+        _run("gh", "secret", "set", DEPLOY_SECRET, stdin=private_key, cwd=self.repo_dir)
+        for key_id in older:  # only after the new one works, so there is never a moment without a key
+            _run("gh", "api", "-X", "DELETE", f"repos/{repo}/keys/{key_id}", cwd=self.repo_dir)
+        return repo
+
 
 @dataclass
 class Context:
@@ -125,11 +149,50 @@ def _ask_key(ctx: Context, prompt: str, wanted: str | None = None):
     raise ToolError("Could not read the key. Nothing was changed.")
 
 
+def dates_today() -> date:
+    return date.today()
+
+
+def today_plus(days: int) -> date:
+    return dates_today() + timedelta(days=days)
+
+
+def root_key_note(channel: Channel, key_line: str, today: date, root_days: int) -> str:
+    """The text for the password manager: the key plus what it is, where it is used and how to renew it."""
+    return (
+        f"Title: Cuadra update ROOT key ({channel.name})\n\n"
+        f"{key_line}\n\n"
+        "What: the root signing key of the Cuadra self-updates. It only ever lives here, never in GitHub, a file or a chat.\n"
+        f"Created: {today:%Y-%m-%d}. EXPIRES: {today + timedelta(days=root_days):%Y-%m-%d}. Renew it before that date; GitHub opens an issue at 60/30/14/7 days.\n"
+        "Used by: the owner tool, which asks for it with hidden input in rotate, revoke-ci-key and rotate-root.\n"
+        f"Renew (from the repository folder): uv run --with-requirements backend/requirements.txt python scripts/update/owner_tool.py rotate --channel {channel.name}\n"
+        "Guide: docs/key-rotation.md. If it is lost: init --start-over, and every user reinstalls once.\n"
+    )
+
+
+def deploy_key_note(private_key: str, repo: str, title: str, today: date) -> str:
+    return (
+        "Title: Cuadra update deploy key (SSH)\n\n"
+        f"{private_key.strip()}\n\n"
+        "What: the SSH key the GitHub workflows use to write the update metadata branches. It does not sign anything: a metadata file\n"
+        "that is not signed with the CI or root key is rejected by every app.\n"
+        f"Created: {today:%Y-%m-%d}. It does not expire by itself. Rotate it by {today + timedelta(days=DEPLOY_ROTATE_DAYS):%Y-%m-%d} (once a year), or at once if it may have leaked.\n"
+        f"Registered in: {repo} > Settings > Deploy keys, titled \"{title}\" (write access).\n"
+        f"Private half also in: {repo} > Settings > Secrets and variables > Actions > {DEPLOY_SECRET}.\n"
+        "Renew (from the repository folder): uv run --with-requirements backend/requirements.txt python scripts/update/owner_tool.py deploy-key\n"
+        "It replaces both halves and deletes the old key. This copy is optional: if it is lost, run the command again.\n"
+        "Guide: docs/key-rotation.md\n"
+    )
+
+
 def _show_new_root_key(ctx: Context, signer) -> None:
     """The only place a key is printed: once, to be saved in the password manager, and checked by pasting it back."""
-    ctx.out("\nThe new ROOT KEY. Save it now in a secure note in your password manager:\n")
-    ctx.out(f"    {tufkit.signer_to_text(signer)}\n")
-    ctx.out("Only the line above is needed. It is not saved anywhere else and cannot be shown again.")
+    ctx.out("\nThe new ROOT KEY. Save the text between the lines in a secure note of your password manager:\n")
+    ctx.out("-" * 72)
+    ctx.out(root_key_note(ctx.channel, tufkit.signer_to_text(signer), dates_today(), ctx.days.get("root", tufkit.DAYS["root"])))
+    ctx.out("-" * 72)
+    ctx.out(f"This key signs a root that expires on {today_plus(ctx.days.get('root', tufkit.DAYS['root'])):%Y-%m-%d}: write that date down (it is in the note).")
+    ctx.out("The key is not saved anywhere else and cannot be shown again.")
     ctx.out("Now copy it back FROM the password manager to check the copy works.")
     _ask_key(ctx, "Paste the root key (input hidden): ", tufkit.key_id(signer))
     ctx.out("The copy works.\n")
@@ -191,6 +254,22 @@ def cmd_rotate_root(ctx: Context, args: argparse.Namespace) -> None:
     _report(ctx, work, "The root key was replaced. Delete the note with the old one.")
 
 
+def cmd_deploy_key(ctx: Context, args: argparse.Namespace) -> None:
+    """Creates or replaces the deploy key. It is the same for both channels, so the channel does not matter."""
+    private = Ed25519PrivateKey.generate()
+    private_text = private.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.OpenSSH, serialization.NoEncryption()).decode()
+    public_text = private.public_key().public_bytes(serialization.Encoding.OpenSSH, serialization.PublicFormat.OpenSSH).decode()
+    today = dates_today()
+    title = f"{DEPLOY_TITLE} [{today:%Y-%m-%d}]"
+    repo = ctx.publisher.replace_deploy_key(title, public_text, private_text)
+    ctx.out("The deploy key is registered, its private half is in the repository secret and the old key (if any) is deleted.")
+    ctx.out("\nIf you want a copy, save the text between the lines in a secure note of your password manager:\n")
+    ctx.out("-" * 72)
+    ctx.out(deploy_key_note(private_text, repo, title, today))
+    ctx.out("-" * 72)
+    ctx.out(f"Rotate it by {today_plus(DEPLOY_ROTATE_DAYS):%Y-%m-%d}. Nothing else is saved on this computer. The copy is optional: this key can always be replaced by running the command again.")
+
+
 def cmd_status(ctx: Context, args: argparse.Namespace) -> None:
     work = ctx.publisher.fetch()
     root = _current_root(work)
@@ -203,7 +282,8 @@ def _report(ctx: Context, directory: Path, headline: str) -> None:
         ctx.out(f"  {role:<10} version {info['version']:<4} expires {info['expires']:%Y-%m-%d} ({info['days_left']:.0f} days left)")
 
 
-COMMANDS = {"init": cmd_init, "status": cmd_status, "rotate": cmd_rotate, "revoke-ci-key": cmd_revoke, "rotate-root": cmd_rotate_root}
+COMMANDS = {"init": cmd_init, "status": cmd_status, "rotate": cmd_rotate, "revoke-ci-key": cmd_revoke, "rotate-root": cmd_rotate_root,
+            "deploy-key": cmd_deploy_key}
 
 
 def parse_days(items: list[str]) -> dict[str, int]:

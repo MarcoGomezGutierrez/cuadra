@@ -46,6 +46,28 @@ Nothing private stays on your disk.
 If `rotate` fails while pushing, the new CI key is already in the secret but not yet listed in the root. The CI tool refuses to
 sign with a key the root does not list, so nothing wrong is published: run `rotate` again.
 
+## The deploy key (`deploy-key`)
+
+The repository rules let only the owner write to the `update-metadata*` branches. The workflows that publish and renew the
+metadata do it with a **deploy key**: an SSH key registered in the repository with write access, whose private half is the
+secret `UPDATE_DEPLOY_KEY`. It signs nothing: metadata that is not signed with the CI or root key is rejected by every app, so
+a leaked deploy key can at most spoil the branch until the next renewal.
+
+```
+uv run --with-requirements backend/requirements.txt python scripts/update/owner_tool.py deploy-key
+```
+
+The command creates the key, registers the public half (its title says how to rotate it), stores the private half as the secret,
+deletes the previous deploy key of this tool and prints a note for the password manager (the copy is optional). **Run the same
+command once a year, or at once if the key may have leaked**: it replaces everything. It does not expire by itself; the note
+gives the date to rotate it by.
+
+## Notes for the password manager
+
+`init` and `rotate-root` print the note of the root key between two lines, with the key, **the date it expires**, what it is
+for and the command to renew it. `deploy-key` prints the one of the deploy key. Save the whole text of each note: in a year the
+note is what tells you what the key is and how to rotate it.
+
 ## The test channel
 
 Before the first real release the whole chain is tried with pre-releases (`v2.2.0-rc1`). A tag with a suffix builds bundles
