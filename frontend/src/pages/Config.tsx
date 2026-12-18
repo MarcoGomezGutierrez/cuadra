@@ -1,10 +1,12 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { Navigate, useBlocker, useNavigate, useParams } from 'react-router-dom'
-import { api, type CalendarData, type Settings } from '../api'
+import { api, type CalendarData, type Settings, type UpdateCheck, type UpdateStatus } from '../api'
 import { clock, longDate, toMinutes } from '../format'
 import { LANGUAGES, type Language, language, setLanguage, t } from '../i18n'
 import { applyTheme } from '../theme'
-import { Alert, ConfirmDialog, Dismissible, ERROR_NOTICE_SECONDS, NOTICE_SECONDS, Page, useLoad } from '../ui'
+import { Alert, ConfirmDialog, Dismissible, Page, useLoad } from '../ui'
+import { Offer, OfferHeader, useInstaller } from '../UpdateDialog'
+import { useUpdate } from '../UpdateProvider'
 import TeleworkTab from './TeleworkConfig'
 import YearCalendar from './YearCalendar'
 
@@ -214,10 +216,88 @@ function SecurityTab({ notify }: Props) {
   )
 }
 
-const TABS = { jira: JiraTab, workday: WorkdayTab, days: DaysOffTab, planning: PlanningTab, telework: TeleworkTab, preferences: PreferencesTab, security: SecurityTab } as const
+function UpdatesTab({ notify }: Props) {
+  const status = useLoad(() => api<UpdateStatus>('/update'), [])
+  const [result, setResult] = useState<UpdateCheck | null>(null)
+  const [checking, setChecking] = useState(false)
+  const { offer, setOffer } = useUpdate()
+  const info = status.data
+  const installer = useInstaller(result?.state === 'available' ? result.version : null, info?.installed ?? null)
+
+  async function check() {
+    setChecking(true)
+    setResult(null)
+    try {
+      const found = await api<UpdateCheck>('/update/check', 'POST', { manual: true })
+      setResult(found)
+      setOffer(found.state === 'available' ? found : null) // el indicador del menú sigue lo que se acaba de comprobar
+      if (found.state === 'up_to_date') notify('success', t.update.tab.upToDate) // resultado de una acción: aviso pasajero, no un cuadro fijo
+    } catch (e) {
+      notify('error', (e as Error).message)
+    }
+    setChecking(false)
+  }
+  // Si el menú ya avisa de una versión, se traen sus novedades al entrar aquí.
+  const wanted = offer !== null && info?.configured && !info.development && result === null
+  useEffect(() => { if (wanted) void check() }, [wanted]) // eslint-disable-line react-hooks/exhaustive-deps
+  async function toggle(value: boolean) {
+    await attempt(notify, async () => { await api('/settings/updates', 'PUT', { check_on_start: value }); status.reload() })
+  }
+  if (!info) return <Alert>{status.error}</Alert>
+  const channel = info.development ? 'dev' : info.channel
+  const blocked = info.development ? t.update.tab.development : !info.configured ? t.update.tab.notConfigured : '' // por qué no se puede buscar
+  return (
+    <div className="stack">
+      <section className="card update-hero">
+        <img src="/favicon.svg" alt="" />
+        <div className="update-hero-text">
+          <span className="muted small">{t.update.tab.installedLabel}</span>
+          <div className="update-version">
+            {info.installed ?? '—'}
+            <span className={`badge channel-${channel}`}>{t.update.tab.channel[channel]}</span>
+          </div>
+          {info.development && <p className="muted small">{t.update.tab.development}</p>}
+        </div>
+        {/* El texto va en el contenedor: un botón desactivado no siempre enseña su propio tooltip */}
+        <span title={blocked}>
+          <button type="button" className={`primary${blocked ? ' blocked' : ''}`} disabled={checking || !!blocked} onClick={() => void check()}>
+            {checking ? t.update.tab.checking : t.update.tab.check}
+          </button>
+        </span>
+      </section>
+      {!info.development && !info.configured && <Alert kind="info">{t.update.tab.notConfigured}</Alert>}
+      {info.last_result && !info.last_result.ok && <Alert>{t.update.tab.lastFailed(info.last_result.detail)}</Alert>}
+      {result?.state === 'available' && (
+        <section className="card stack update-offer">
+          <OfferHeader />
+          <Offer check={result} />
+          <div className="row between">
+            <span className="muted small">{t.update.backupNote}</span>
+            <button type="button" className="primary" onClick={() => void installer.start()}>{t.update.install}</button>
+          </div>
+        </section>
+      )}
+      {!info.development && (
+        <section className="card stack">
+          <label className="setting-row">
+            <span className="text">
+              <strong>{t.update.tab.checkOnStart}</strong>
+              <span className="muted small">{t.update.tab.checkOnStartHelp}</span>
+            </span>
+            <input type="checkbox" className="switch" checked={info.check_on_start} onChange={(e) => void toggle(e.target.checked)} />
+          </label>
+          {info.dismissed_version && <p className="small muted">{t.update.tab.dismissed(info.dismissed_version)}</p>}
+        </section>
+      )}
+      {installer.overlay}
+    </div>
+  )
+}
+
+const TABS = { jira: JiraTab, workday: WorkdayTab, days: DaysOffTab, planning: PlanningTab, telework: TeleworkTab, preferences: PreferencesTab, updates: UpdatesTab, security: SecurityTab } as const
 
 /** Cada pestaña tiene su dirección (/configuracion/jira…): se puede enlazar y sobrevive a recargar la página. */
-const SLUGS = { jira: 'jira', workday: 'jornada', days: 'dias', planning: 'planificacion', telework: 'teletrabajo', preferences: 'preferencias', security: 'seguridad' } as const
+const SLUGS = { jira: 'jira', workday: 'jornada', days: 'dias', planning: 'planificacion', telework: 'teletrabajo', preferences: 'preferencias', updates: 'actualizaciones', security: 'seguridad' } as const
 const tabOf = (slug?: string) => (Object.keys(SLUGS) as (keyof typeof TABS)[]).find((key) => SLUGS[key] === slug)
 
 export default function Config() {
@@ -248,7 +328,7 @@ export default function Config() {
       </div>
       <Alert>{error}</Alert>
       {message && (
-        <Dismissible key={message.id} kind={message.kind} seconds={message.kind === 'error' ? ERROR_NOTICE_SECONDS : NOTICE_SECONDS} onClose={() => setMessage(null)}>{message.text}</Dismissible>
+        <Dismissible key={message.id} kind={message.kind} onClose={() => setMessage(null)}>{message.text}</Dismissible>
       )}
       {data && <Current settings={data} onChange={setData} onDirty={setDirty} notify={(kind, text) => setMessage({ id: Date.now(), kind, text })} />}
       {asking && (

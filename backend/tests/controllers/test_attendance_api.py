@@ -128,6 +128,27 @@ def test_validate_applies_the_pdf_to_the_calendar_and_respects_the_choices(clien
                                      "2026-03-09": ("vacation", "manual"), "2026-03-06": ("absence", "manual")}
 
 
+def test_a_strike_day_is_imported_and_validated_as_an_absence_in_the_calendar(client, pdf, sample_text):
+    text = sample_text.replace("Lun 09\nFestivo · 1 día — — — — —", "Lunes 09/03/2026\nHuelga (no remunerado) (08:45) — — 00:00h — 00:00h")
+    month = upload(client, pdf(text)).json()
+    assert (month["strikes"], month["holidays"]) == (1, 0)
+    detail = client.get(f"/api/attendance/months/{month['id']}").json()
+    assert next(d for d in detail["day_rows"] if d["day"] == "2026-03-09")["kind"] == "strike"
+    assert client.post(f"/api/attendance/months/{month['id']}/validate", headers=H).status_code == 200
+    assert calendar_days(client)["2026-03-09"] == ("absence", "sesame")
+    named = {d["day"]: d["name"] for d in client.get("/api/calendar").json()["days_off"]}
+    assert named["2026-03-09"] == "Huelga"   # al pasar el ratón por el día se sabe qué fue
+
+
+def test_a_strike_keeps_the_name_the_user_already_gave_to_that_day(client, pdf, sample_text):
+    add_day_off(client, "2026-03-09", "absence", name="Mi nombre")
+    text = sample_text.replace("Lun 09\nFestivo · 1 día — — — — —", "Lunes 09/03/2026\nHuelga (no remunerado) (08:45) — — 00:00h — 00:00h")
+    month = upload(client, pdf(text)).json()
+    client.post(f"/api/attendance/months/{month['id']}/validate", headers=H)
+    named = {d["day"]: d["name"] for d in client.get("/api/calendar").json()["days_off"]}
+    assert named["2026-03-09"] == "Mi nombre"
+
+
 def test_validate_without_a_body_takes_the_pdf_side(client, pdf, sample_text):
     add_day_off(client, "2026-03-09", "vacation")
     month_id = upload(client, pdf(sample_text)).json()["id"]

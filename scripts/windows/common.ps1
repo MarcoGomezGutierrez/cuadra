@@ -9,6 +9,7 @@ $Url = "http://127.0.0.1:$Puerto"
 function T($es, $en) { if ((Get-Culture).TwoLetterISOLanguageName -eq 'es') { $es } else { $en } }
 
 function Mostrar-Error($texto) {
+    if ($env:CUADRA_SILENT) { throw $texto }   # el actualizador no tiene a nadie delante: un error, no un cuadro
     Add-Type -AssemblyName System.Windows.Forms
     [System.Windows.Forms.MessageBox]::Show($texto, 'Cuadra', 'OK', 'Error') | Out-Null
     exit 1

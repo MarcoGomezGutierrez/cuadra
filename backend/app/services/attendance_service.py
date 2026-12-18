@@ -62,7 +62,7 @@ def summary(row: AttendanceMonth) -> dict:
         "balance_reliable": row.balance_reliable,
         "days": len(counted), "open_days": len(row.days) - len(counted),
         "holidays": sum(d.kind == "holiday" for d in row.days), "vacations": sum(d.kind == "vacation" for d in row.days),
-        "company_days": sum(d.kind == "company_day" for d in row.days),
+        "company_days": sum(d.kind == "company_day" for d in row.days), "strikes": sum(d.kind == "strike" for d in row.days),
         "telework": sum(d.telework_minutes for d in row.days), "onsite": sum(d.onsite_minutes for d in row.days),
         "possible_telework": sum(d.possible_telework_minutes for d in row.days),
         "pending_days": sum(1 for d in row.days if d.possible_telework_minutes),
@@ -289,10 +289,11 @@ def settle_open_days(row: AttendanceMonth, day: AttendanceDay, open_theoretical_
     row.balance_reliable = not any(d.open for d in row.days)
 
 
-def set_day_off(db: Session, day: date, kind: str, provider: str) -> None:
+def set_day_off(db: Session, day: date, kind: str, provider: str, name: str = "") -> None:
     existing = calendar_repository.get_day_off(db, day) or DayOff(day=day, name="", fraction=1.0)
     if existing.kind != kind:
         existing.name = ""
+    existing.name = existing.name or name  # un nombre que ya tenía el día se respeta
     existing.kind, existing.fraction, existing.origin = kind, 1.0, provider
     calendar_repository.add_day_off(db, existing)
 
@@ -306,7 +307,7 @@ def relink_day(db: Session, provider: str, day: AttendanceDay) -> None:
         calendar_repository.add_day_off(db, existing)
         return
     if kind:
-        set_day_off(db, day.day, kind, provider)
+        set_day_off(db, day.day, kind, provider, compare.DAY_OFF_NAME.get(day.kind, ""))
         return
     if existing and existing.origin == provider:  # lo puesto a mano no se toca
         calendar_repository.delete_day_off(db, existing.id)
@@ -314,8 +315,9 @@ def relink_day(db: Session, provider: str, day: AttendanceDay) -> None:
 
 def apply_to_calendar(db: Session, row: AttendanceMonth, choices: dict[date, str]) -> None:
     plan = compare.plan_calendar(calendar_rows(db, row), choices)
+    names = {d.day: compare.DAY_OFF_NAME[d.kind] for d in row.days if d.kind in compare.DAY_OFF_NAME}
     for day, kind in plan.upserts:
-        set_day_off(db, day, kind, row.provider)
+        set_day_off(db, day, kind, row.provider, names.get(day, ""))
     for day in plan.deletes:
         existing = calendar_repository.get_day_off(db, day)
         if existing:

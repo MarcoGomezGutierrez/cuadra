@@ -46,6 +46,10 @@ class SesameCheckIn(BaseModel):
         return self
 
 
+class UpdatesIn(BaseModel):
+    check_on_start: bool
+
+
 class JiraIn(BaseModel):
     base_url: str
     email: str = Field(min_length=3, max_length=200)

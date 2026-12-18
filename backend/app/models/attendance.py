@@ -35,7 +35,7 @@ class AttendanceDay(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     month_id: Mapped[int] = mapped_column(ForeignKey("attendance_months.id", ondelete="CASCADE"))
     day: Mapped[date]
-    kind: Mapped[str] = mapped_column(String(12), default="none")  # none | holiday | vacation | company_day
+    kind: Mapped[str] = mapped_column(String(12), default="none")  # none | holiday | vacation | company_day | strike
     worked_minutes: Mapped[int] = mapped_column(default=0)
     theoretical_minutes: Mapped[int] = mapped_column(default=0)
     first_in: Mapped[time | None]

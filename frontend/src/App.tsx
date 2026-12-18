@@ -5,6 +5,7 @@ import { type Language, setLanguage, t, useLanguage } from './i18n'
 import LanguageSelect from './LanguageSelect'
 import Allocations from './pages/Allocations'
 import Attendance from './pages/Attendance'
+import CalendarView from './pages/CalendarView'
 import Telework from './pages/Telework'
 import Config from './pages/Config'
 import HistoryPage from './pages/History'
@@ -15,6 +16,9 @@ import Tutorial from './pages/Tutorial'
 import { SyncBar, SyncProvider } from './SyncProvider'
 import { applyTheme } from './theme'
 import { Alert } from './ui'
+import UpdateBell from './UpdateBell'
+import UpdateDialog from './UpdateDialog'
+import { UpdateProvider } from './UpdateProvider'
 
 type Auth = { configured: boolean; logged_in: boolean }
 
@@ -56,6 +60,7 @@ async function saveLanguage(code: Language) {
 const links = (): [string, [string, string][]][] => [
   [t.nav.daily, [['/', t.nav.planning], ['/informes', t.nav.reports], ['/teletrabajo', t.nav.telework]]],
   [t.nav.management, [['/proyectos', t.nav.projects], ['/asignaciones', t.nav.allocations], ['/fichajes', t.nav.attendance], ['/historico', t.nav.history]]],
+  [t.nav.utilities, [['/calendario', t.nav.calendar]]],
   [t.nav.settings, [['/configuracion', t.nav.config], ['/tutorial', t.nav.tutorial]]],
 ]
 
@@ -88,6 +93,8 @@ export default function App() {
 
   return (
     <SyncProvider>
+    <UpdateProvider>
+    <UpdateDialog />
     <div className="layout">
       <aside className="sidebar">
         <div className="brand"><img src="/favicon.svg" alt="" />Cuadra</div>
@@ -99,6 +106,7 @@ export default function App() {
             </div>
           ))}
         </nav>
+        <UpdateBell />
         <LanguageSelect onSelect={choose} />
         <button className="ghost" onClick={() => api('/auth/logout', 'POST').then(check)}>{t.nav.logout}</button>
       </aside>
@@ -112,12 +120,14 @@ export default function App() {
           <Route path="/fichajes/:year?/:month?" element={<Attendance />} />
           <Route path="/teletrabajo" element={<Telework />} />
           <Route path="/historico" element={<HistoryPage />} />
+          <Route path="/calendario" element={<CalendarView />} />
           <Route path="/configuracion/:tab?" element={<Config />} />
           <Route path="/tutorial" element={<Tutorial />} />
           <Route path="*" element={<Planning />} />
         </Routes>
       </main>
     </div>
+    </UpdateProvider>
     </SyncProvider>
   )
 }

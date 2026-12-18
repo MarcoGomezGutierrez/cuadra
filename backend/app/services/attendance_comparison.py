@@ -3,7 +3,8 @@ validada anterior y con las horas de Jira. Reglas en docs/attendance-import.md."
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-DAY_OFF_KIND = {"holiday": "holiday", "vacation": "vacation", "company_day": "compensation"}
+DAY_OFF_KIND = {"holiday": "holiday", "vacation": "vacation", "company_day": "compensation", "strike": "absence"}
+DAY_OFF_NAME = {"strike": "Huelga"}   # lo que era ese día, tal como lo escribe el proveedor: queda como nombre del día libre
 
 SAME, IMPORTED_ONLY, MANUAL_ONLY, DIFFERENT = "same", "imported_only", "manual_only", "different"
 IMPORTED, MANUAL = "imported", "manual"

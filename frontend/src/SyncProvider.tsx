@@ -1,9 +1,9 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { api, type SyncStatus } from './api'
 import { t } from './i18n'
-import { Alert } from './ui'
+import { Dismissible, type NoticeKind } from './ui'
 
-type Result = { kind: 'error' | 'success' | 'info'; text: string }
+type Result = { kind: NoticeKind; text: string }
 type Sync = { status: SyncStatus | null; result: Result | null; version: number; start: () => Promise<void>; cancel: () => Promise<void>; dismiss: () => void }
 
 const SyncContext = createContext<Sync | null>(null)
@@ -95,31 +95,5 @@ export function SyncBar() {
       </div>
     )
   }
-  return result ? <SyncResult key={result.text} result={result} onClose={dismiss} /> : null
-}
-
-const AUTO_CLOSE_MS = 5000
-
-/** El resultado se cierra solo a los 5 s; con el ratón encima la cuenta atrás se detiene. */
-function SyncResult({ result, onClose }: { result: Result; onClose: () => void }) {
-  const [left, setLeft] = useState(AUTO_CLOSE_MS)
-  const [paused, setPaused] = useState(false)
-  useEffect(() => {
-    if (paused) return
-    const timer = setInterval(() => setLeft((ms) => ms - 100), 100)
-    return () => clearInterval(timer)
-  }, [paused])
-  useEffect(() => {
-    if (left <= 0) onClose()
-  }, [left, onClose])
-  return (
-    <div className="sync-bar" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
-      <Alert kind={result.kind}>{result.text}</Alert>
-      <div className="sync-line muted small">
-        <span>{paused ? t.sync.paused : t.sync.closingIn(Math.ceil(left / 1000))}</span>
-        <button className="ghost small sync-cancel" onClick={onClose}>{t.common.close}</button>
-      </div>
-      <div className="bar"><div className="bar-fill" style={{ width: `${Math.max(left, 0) / AUTO_CLOSE_MS * 100}%` }} /></div>
-    </div>
-  )
+  return result ? <Dismissible key={result.text} kind={result.kind} onClose={dismiss}>{result.text}</Dismissible> : null
 }

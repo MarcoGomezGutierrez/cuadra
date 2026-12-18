@@ -143,6 +143,11 @@ Holidays, vacations and company days off imported from the provider show a **lin
 - Ranges "Holiday", "Vacation" and "Sin tiempo teorico" are expanded to one row per day (weekends are not stored).
   The kind "company_day" is read from the label "Compensacion de jornada"; **that label is a guess**: any other
   unknown label is refused, so the real text will show up the first time it appears.
+- Rest rows ("Descanso - Comida (no remunerado)", "Descanso - Café (no remunerado)") are recognised and left out: they
+  are not stored and never count as worked time. The "Descanso" column of a day may come as `27 min`, as hours, or empty.
+- A strike day (a day line on its own followed by "Huelga (no remunerado) (08:45) ...") is stored as the kind "strike" with
+  no worked and no theoretical time, because Sesame already leaves its hours out of both totals. Validating the month
+  links it to the calendar as an "absence", so planning does not expect hours that day either. The calendar day is named "Huelga" (unless the day already had a name), so hovering it says what it was.
 - Segment classification (telework / onsite / unknown) uses a small built-in dictionary of labels; `attendance_label`
   (user-defined classification) and the question "what is this label?" belong to phase 3. Unknown labels count
   nowhere until then.

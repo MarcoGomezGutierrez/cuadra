@@ -1,40 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, type TeleworkRange as Range, type TeleworkBucket, type TeleworkSegment } from '../api'
 import { hm, iso, longDate, parse } from '../format'
 import { t } from '../i18n'
-import { Alert, Kpi, useEscape, useLoad } from '../ui'
+import PeriodNav, { periodRange, type PeriodMode } from '../PeriodNav'
+import { Alert, Kpi, useLoad } from '../ui'
 import { monthName } from './AttendanceMonth'
 
-type Mode = 'week' | 'month' | 'quarter' | 'year' | 'custom'
+type Mode = PeriodMode | 'custom'
 const MODES: Mode[] = ['week', 'month', 'quarter', 'year', 'custom']
 const tone = { ok: 'ok', warn: 'under', over: 'over' } as const
-const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
-
-// Rango que cubre un periodo alrededor de una fecha: la semana (lunes a domingo), el mes o el trimestre.
-function rangeOf(mode: Exclude<Mode, 'custom'>, anchor: Date): [Date, Date] {
-  const y = anchor.getFullYear()
-  const m = anchor.getMonth()
-  if (mode === 'week') {
-    const monday = addDays(anchor, -((anchor.getDay() + 6) % 7))
-    return [monday, addDays(monday, 6)]
-  }
-  if (mode === 'month') return [new Date(y, m, 1), new Date(y, m + 1, 0)]
-  if (mode === 'year') return [new Date(y, 0, 1), new Date(y, 11, 31)]
-  const q = Math.floor(m / 3) * 3
-  return [new Date(y, q, 1), new Date(y, q + 3, 0)]
-}
-
-const MONTHS_PER_STEP = { month: 1, quarter: 3, year: 12 }
-const shift = (mode: Exclude<Mode, 'custom'>, anchor: Date, dir: number) =>
-  mode === 'week' ? addDays(anchor, 7 * dir) : new Date(anchor.getFullYear(), anchor.getMonth() + MONTHS_PER_STEP[mode] * dir, 1)
-
-function title(mode: Exclude<Mode, 'custom'>, from: Date, to: Date): string {
-  if (mode === 'month') return monthName(iso(from).slice(0, 7)).replace(/^./, (c) => c.toLocaleUpperCase(t.locale))
-  if (mode === 'year') return String(from.getFullYear())
-  if (mode === 'quarter') return t.telework.period.quarter(Math.floor(from.getMonth() / 3) + 1, from.getFullYear())
-  return `${longDate(iso(from))} – ${longDate(iso(to))}`
-}
 
 function bucketLabel(b: TeleworkBucket, unit: Range['unit']): string {
   const d = parse(b.start)
@@ -101,62 +76,6 @@ export function Segments({ parts }: { parts: TeleworkSegment[] }) {
   )
 }
 
-const YEARS_SHOWN = 12
-
-// Título del periodo que se puede pulsar para saltar a otro sin dar muchos clics con las flechas.
-function TitlePicker({ mode, anchor, label, onPick }: { mode: Exclude<Mode, 'custom'>; anchor: Date; label: string; onPick: (d: Date) => void }) {
-  const p = t.telework.period
-  const [open, setOpen] = useState(false)
-  const [year, setYear] = useState(anchor.getFullYear())
-  const box = useRef<HTMLDivElement>(null)
-  useEscape(() => setOpen(false))
-  useEffect(() => { if (open) setYear(anchor.getFullYear()) }, [open, anchor])
-  useEffect(() => {
-    const away = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false) }
-    document.addEventListener('mousedown', away)
-    return () => document.removeEventListener('mousedown', away)
-  }, [])
-  const pick = (d: Date) => { setOpen(false); onPick(d) }
-  const first = year - (year % YEARS_SHOWN)
-  const step = mode === 'year' ? YEARS_SHOWN : 1
-  const pickerTitle = mode === 'year' ? `${first} – ${first + YEARS_SHOWN - 1}` : String(year)
-  return (
-    <div className="range-picker" ref={box}>
-      <button type="button" className="range-title" aria-haspopup="dialog" aria-expanded={open} title={p.jump} onClick={() => setOpen(!open)}>{label} <span aria-hidden="true">▾</span></button>
-      {open && (
-        <div className="range-pop" role="dialog" aria-label={p.jump}>
-          {mode === 'week' ? (
-            <label>{p.pickDay}<input type="date" value={iso(anchor)} onChange={(e) => e.target.value && pick(parse(e.target.value))} /></label>
-          ) : (
-            <>
-              <div className="range-pop-head">
-                <button type="button" aria-label={t.common.previous} onClick={() => setYear(year - step)}>←</button>
-                <strong>{pickerTitle}</strong>
-                <button type="button" aria-label={t.common.next} onClick={() => setYear(year + step)}>→</button>
-              </div>
-              <div className={`range-pop-grid grid-${mode}`}>
-                {mode === 'month' && Array.from({ length: 12 }, (_, m) => (
-                  <button key={m} type="button" className={year === anchor.getFullYear() && m === anchor.getMonth() ? 'on' : ''} onClick={() => pick(new Date(year, m, 1))}>
-                    {new Date(year, m, 1).toLocaleDateString(t.locale, { month: 'short' })}
-                  </button>
-                ))}
-                {mode === 'quarter' && [0, 1, 2, 3].map((q) => (
-                  <button key={q} type="button" className={year === anchor.getFullYear() && q === Math.floor(anchor.getMonth() / 3) ? 'on' : ''} onClick={() => pick(new Date(year, q * 3, 1))}>
-                    {p.quarterShort(q + 1)}
-                  </button>
-                ))}
-                {mode === 'year' && Array.from({ length: YEARS_SHOWN }, (_, i) => first + i).map((y) => (
-                  <button key={y} type="button" className={y === anchor.getFullYear() ? 'on' : ''} onClick={() => pick(new Date(y, 0, 1))}>{y}</button>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
-
 export default function TeleworkRange() {
   const w = t.telework
   const p = w.period
@@ -167,7 +86,7 @@ export default function TeleworkRange() {
   const anchor = params.get('fecha') ? parse(params.get('fecha')!) : today
   const customFrom = params.get('desde') ?? iso(new Date(today.getFullYear(), today.getMonth(), 1))
   const customTo = params.get('hasta') ?? iso(today)
-  const [from, to] = mode === 'custom' ? [parse(customFrom), parse(customTo)] : rangeOf(mode, anchor)
+  const [from, to] = mode === 'custom' ? [parse(customFrom), parse(customTo)] : periodRange(mode, anchor)
   const start = iso(from)
   const end = iso(to)
   const invalid = to < from
@@ -195,12 +114,7 @@ export default function TeleworkRange() {
             <label>{p.to}<input type="date" value={customTo} min={customFrom} onChange={(e) => e.target.value && set({ hasta: e.target.value })} /></label>
           </div>
         ) : (
-          <div className="row">
-            <button type="button" aria-label={t.common.previous} onClick={() => set({ fecha: iso(shift(mode, anchor, -1)) })}>←</button>
-            <TitlePicker mode={mode} anchor={anchor} label={title(mode, from, to)} onPick={(d) => set({ fecha: iso(d) })} />
-            <button type="button" aria-label={t.common.next} onClick={() => set({ fecha: iso(shift(mode, anchor, 1)) })}>→</button>
-            <button type="button" onClick={() => set({ fecha: null })}>{p.today}</button>
-          </div>
+          <PeriodNav mode={mode} anchor={anchor} onChange={(d) => set({ fecha: d ? iso(d) : null })} />
         )}
       </div>
       {invalid && <Alert>{p.invalid}</Alert>}

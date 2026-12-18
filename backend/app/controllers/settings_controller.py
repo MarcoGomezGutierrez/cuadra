@@ -3,8 +3,15 @@ from sqlalchemy.orm import Session
 
 from app.controllers.dependencies import current_user
 from app.database.session import get_db
-from app.schemas.settings import JiraIn, Planning, Preferences, SesameCheckIn, Workday
-from app.services import settings_service
+from app.schemas.settings import (
+    JiraIn,
+    Planning,
+    Preferences,
+    SesameCheckIn,
+    UpdatesIn,
+    Workday,
+)
+from app.services import settings_service, update_service
 
 router = APIRouter(prefix="/api/settings", dependencies=[Depends(current_user)])
 
@@ -37,3 +44,8 @@ def put_jira(body: JiraIn, db: Session = Depends(get_db)):
 @router.put("/sesame-check")
 def put_sesame_check(body: SesameCheckIn, db: Session = Depends(get_db)):
     return settings_service.save_sesame_check(db, body)
+
+
+@router.put("/updates")
+def put_updates(body: UpdatesIn, db: Session = Depends(get_db)):
+    return update_service.save(db, body.check_on_start)
