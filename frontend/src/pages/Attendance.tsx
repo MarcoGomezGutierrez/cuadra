@@ -5,10 +5,9 @@ import MonthDetail, { monthName } from './AttendanceMonth'
 import MonthTile from './AttendanceTile'
 import { t } from '../i18n'
 import SesameGuide from '../SesameGuide'
-import { Alert, ConfirmDialog, Dismissible, Modal, Page, useEscape, useLoad } from '../ui'
+import { Alert, ConfirmDialog, Dismissible, DropOverlay, Modal, Page, useEscape, useFileDrop, useLoad } from '../ui'
 
 type Outcome = { id: number; file: string; kind: 'error' | 'success' | 'info'; text: string }
-const AUTO_CLOSE = 5 // segundos que dura el aviso de éxito
 
 /** Igual que el límite del servidor (ATTENDANCE_MAX_BYTES): los PDF no se guardan y el límite solo corta lo absurdo. */
 const MAX_PDF_BYTES = 25 * 1024 * 1024
@@ -33,6 +32,8 @@ function YearDialog({ file, initial, onAnswer }: { file: string; initial: number
     </div>
   )
 }
+
+const isPdf = (file: File) => file.type === 'application/pdf' || (file.type === '' && file.name.toLowerCase().endsWith('.pdf'))
 
 export default function Attendance() {
   const { year: yearParam, month: monthParam } = useParams()
@@ -82,14 +83,15 @@ export default function Attendance() {
     }
   }
 
-  async function load(files: FileList | null) {
-    if (!files?.length) return
+  async function load(files: FileList | File[] | null) {
+    if (!files?.length || busy) return
     setBusy(true)
     setOutcomes([])
     const done: Omit<Outcome, 'id'>[] = []
     const loaded: string[] = []
     let replaced = 0
     for (const file of Array.from(files)) { // un PDF por llamada: así un fichero inválido no frena a los demás
+      if (!isPdf(file)) { done.push({ file: file.name, kind: 'error', text: t.attendance.notPdf }); continue }
       try {
         const r = await importFile(file)
         if (!r) done.push({ file: file.name, kind: 'info', text: t.attendance.yearSkipped })
@@ -126,6 +128,7 @@ export default function Attendance() {
     }
   }
 
+  const dropping = useFileDrop('application/pdf', (files) => void load(files), !busy && !asking)
   if ((yearParam && !/^\d{4}$/.test(yearParam)) || (monthParam && !/^(0[1-9]|1[0-2])$/.test(monthParam))) return <Navigate to="/fichajes" replace />
   return (
     <Page title={t.attendance.title} subtitle={t.attendance.subtitle}
@@ -137,7 +140,7 @@ export default function Attendance() {
       <Alert>{months.error || error}</Alert>
       {notice && <Dismissible key={notice} kind="info" onClose={() => setNotice('')}>{notice}</Dismissible>}
       {outcomes.map((o) => (
-        <Dismissible key={o.id} kind={o.kind} seconds={o.kind === 'success' ? AUTO_CLOSE : undefined} onClose={() => closeOutcome(o.id)}>
+        <Dismissible key={o.id} kind={o.kind} onClose={() => closeOutcome(o.id)}>
           {o.file && <strong>{o.file}: </strong>}{o.text}
         </Dismissible>
       ))}
@@ -187,6 +190,7 @@ export default function Attendance() {
           onStale={() => { setNotice(t.attendance.staleNotice); void Promise.all([months.reload(), missing.reload(), labels.reload()]) }}
           onDiscard={() => (selected.status === 'draft' ? void act(() => api(`/attendance/months/${selected.id}`, 'DELETE')) : setDeleting(selected))} />
       )}
+      <DropOverlay state={dropping} title={t.attendance.drop.title} hint={t.attendance.drop.hint} rejectTitle={t.attendance.drop.rejectTitle} rejectHint={t.attendance.drop.rejectHint} />
       {asking && <YearDialog file={asking.file} initial={year} onAnswer={asking.answer} />}
       {guide && <Modal title={t.attendance.guide.title} close={t.attendance.guide.close} onClose={() => setGuide(false)}><SesameGuide /></Modal>}
       {deleting && (

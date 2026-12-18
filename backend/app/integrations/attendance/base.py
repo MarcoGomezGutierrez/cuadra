@@ -22,7 +22,7 @@ class ParsedSegment:
 @dataclass
 class ParsedDay:
     day: date
-    kind: str                     # none | holiday | vacation | company_day
+    kind: str                     # none | holiday | vacation | company_day | strike
     worked: int = 0               # minutos
     theoretical: int = 0
     first_in: time | None = None

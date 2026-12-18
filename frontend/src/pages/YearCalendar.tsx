@@ -7,10 +7,10 @@ import { Alert } from '../ui'
 type DayOff = CalendarData['days_off'][number]
 type Props = { days: DayOff[]; onChange: (data: CalendarData) => void }
 
-const KINDS = ['vacation', 'holiday', 'absence', 'compensation'] as const
-const isLinked = (origin: string) => origin !== 'manual' && origin !== 'calendar'
+export const KINDS = ['vacation', 'holiday', 'absence', 'compensation'] as const
+export const isLinked = (origin: string) => origin !== 'manual' && origin !== 'calendar'
 /** Cadena de dos eslabones entrelazados: marca un día vinculado con el proveedor de fichajes. */
-const LinkedIcon = ({ legend = false }: { legend?: boolean }) => (
+export const LinkedIcon = ({ legend = false }: { legend?: boolean }) => (
   <svg className={legend ? 'linked-icon in-legend' : 'linked-icon'} viewBox="0 0 24 24" aria-hidden="true">
     <g transform="rotate(-45 12 12)">
       <rect x="0.8" y="7.6" width="12.4" height="8.8" rx="4.4" />
@@ -18,9 +18,9 @@ const LinkedIcon = ({ legend = false }: { legend?: boolean }) => (
     </g>
   </svg>
 )
-const providerName = (origin: string) => origin.charAt(0).toUpperCase() + origin.slice(1)
+export const providerName = (origin: string) => origin.charAt(0).toUpperCase() + origin.slice(1)
 
-const isWeekend = (day: string) => [0, 6].includes(parse(day).getDay())
+export const isWeekend = (day: string) => [0, 6].includes(parse(day).getDay())
 
 function workingDays(from: string, to: string) {
   let count = 0

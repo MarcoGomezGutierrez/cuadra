@@ -82,6 +82,15 @@ export type Settings = {
   calendar: { has_url: boolean; keywords: string[] }
   sesame_check: { threshold_minutes: number; clockwork_url: string }
 }
+export type UpdateStatus = {
+  installed: string | null; development: boolean; configured: boolean; channel: 'prod' | 'test'
+  check_on_start: boolean; dismissed_version: string; last_result: { ok: boolean; detail: string } | null
+}
+export type UpdateCheck = {
+  state: 'development' | 'disabled' | 'unavailable' | 'up_to_date' | 'available'
+  installed: string | null; version: string | null; notes: string; checked_at: string | null; channel: 'prod' | 'test'; code?: string
+  muted?: boolean // hay versión nueva pero el usuario la descartó: no se abre la ventana, el indicador del menú sí
+}
 export type CalendarData = {
   periods: { id: number; name: string; start_date: string; end_date: string; minutes_per_day: number }[]
   days_off: { id: number; day: string; kind: 'holiday' | 'vacation' | 'absence' | 'compensation'; name: string; fraction: number; origin: string }[]
@@ -98,13 +107,13 @@ export type AttendanceStatus = 'draft' | 'validated'
 export type AttendanceMonth = {
   id: number; provider: string; month: string; status: AttendanceStatus; period_start: string; period_end: string; generated_at: string | null
   theoretical: number; worked: number; balance: number; accumulated: number; accumulated_adjusted: number; balance_reliable: boolean
-  days: number; open_days: number; holidays: number; vacations: number; company_days: number
+  days: number; open_days: number; holidays: number; vacations: number; company_days: number; strikes: number
   telework: number; onsite: number; possible_telework: number; pending_days: number; unclassified_days: number
 }
 export type AttendanceImport = AttendanceMonth & { ignored: boolean; replaces_validated?: boolean; older_than_validated?: boolean }
 export type AttendanceSegment = { id: number; label: string; start: string | null; end: string | null; minutes: number; mode: string; classification: 'telework' | 'onsite' | 'unknown' }
 export type AttendanceDay = {
-  day: string; kind: 'none' | 'holiday' | 'vacation' | 'company_day'; worked: number; theoretical: number; first_in: string | null
+  day: string; kind: 'none' | 'holiday' | 'vacation' | 'company_day' | 'strike'; worked: number; theoretical: number; first_in: string | null
   last_out: string | null; mode: string | null; open: boolean; telework: number; onsite: number; possible_telework: number; edited: boolean; unclassified: boolean; segments: AttendanceSegment[]
 }
 export type DayEditBody = { kind: AttendanceDay['kind']; worked: number; theoretical: number; telework: number; onsite: number; possible?: number; segments?: SegmentChange[] }

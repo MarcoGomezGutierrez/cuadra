@@ -30,7 +30,7 @@ class SegmentChange(SegmentIn):
 
 
 class DayEdit(BaseModel):
-    kind: Literal["none", "holiday", "vacation", "company_day"]
+    kind: Literal["none", "holiday", "vacation", "company_day", "strike"]
     worked: int = Field(default=0, ge=0, le=1440)       # minutos
     theoretical: int | None = Field(default=None, ge=0, le=1440)   # sin indicar, se queda el que tiene el día
     telework: int = Field(default=0, ge=0, le=1440)

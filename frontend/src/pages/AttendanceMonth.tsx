@@ -182,7 +182,7 @@ function DayTools({ d, hasParts, act, onCancel, onSave }: { d: DayRow; hasParts:
       <label>{t.attendance.kindLabel}
         <select value={d.kind} onChange={(e) => act.setKind(d, e.target.value as AttendanceDay['kind'])}>
           <option value="none">{t.attendance.worked}</option>
-          {(['holiday', 'vacation', 'company_day'] as const).map((k) => <option key={k} value={k}>{t.attendance.kinds[k]}</option>)}
+          {(['holiday', 'vacation', 'company_day', 'strike'] as const).map((k) => <option key={k} value={k}>{t.attendance.kinds[k]}</option>)}
         </select>
       </label>
       {d.kind === 'none' && <label>{t.attendance.theoretical}{time(d.theoretical, (m) => act.setTheoretical(d, m))}</label>}
@@ -409,7 +409,7 @@ function Compare({ detail }: { detail: AttendanceDetail }) {
 
 function Changes({ detail }: { detail: AttendanceDetail }) {
   if (!detail.changes.length) return null
-  const text = (c: AttendanceDetail['changes'][number]['before']) => (!c ? t.attendance.noRow : c.kind === 'none' ? hm(c.worked) : kindName(c.kind === 'company_day' ? 'compensation' : c.kind))
+  const text = (c: AttendanceDetail['changes'][number]['before']) => (!c ? t.attendance.noRow : c.kind === 'none' ? hm(c.worked) : kindName(c.kind === 'company_day' ? 'compensation' : c.kind === 'strike' ? 'absence' : c.kind))
   return (
     <section className="stack">
       <h3>{t.attendance.changesTitle(detail.changes.length)}</h3>
@@ -451,9 +451,10 @@ function Summary({ s }: { s: AttendanceMonth }) {
         <span className="kpi-label">{t.attendance.daysTitle}</span>
         <strong className="kpi-value">{s.days} <small>{t.attendance.workedDays}</small></strong>
         <span className="kpi-sub pills">
-          {s.vacations + s.holidays + s.company_days + s.open_days === 0 && t.attendance.noAbsences}
+          {s.vacations + s.holidays + s.company_days + s.strikes + s.open_days === 0 && t.attendance.noAbsences}
           {s.vacations > 0 && <span className="pill vacation">{t.attendance.chips.vacations(s.vacations)}</span>}
           {s.holidays + s.company_days > 0 && <span className="pill holiday">{t.attendance.chips.holidays(s.holidays + s.company_days)}</span>}
+          {s.strikes > 0 && <span className="pill strike">{t.attendance.chips.strikes(s.strikes)}</span>}
           {s.open_days > 0 && <span className="pill open" title={t.attendance.openDays(s.open_days)}>{t.attendance.chips.open(s.open_days)}</span>}
         </span>
       </div>

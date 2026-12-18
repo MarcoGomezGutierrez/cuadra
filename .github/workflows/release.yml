@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+# Only one release at a time: two would race to publish the update metadata.
+concurrency: release
+
 jobs:
   ci:
     uses: ./.github/workflows/ci.yml
@@ -56,3 +59,37 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --generate-notes $flags \
             dist/cuadra-windows-x64.zip dist/cuadra-macos-arm64.tar.gz \
             dist/cuadra-linux-x64.tar.gz dist/get.ps1 dist/get.sh
+
+      # The metadata goes out AFTER the assets exist, so no app is ever told about a version it cannot download.
+      # A version with a suffix (v1.2.3-rc1) goes to the test channel, with its own key and branch. Until the owner has run
+      # `init` (docs/key-rotation.md) there is no root file, and this step is skipped: such apps cannot update themselves anyway.
+      - name: Choose the update channel
+        id: channel
+        run: |
+          case "$GITHUB_REF_NAME" in
+            *-*) { echo "branch=update-metadata-test"; echo "root=backend/app/constants/update_root_test.json"; echo "flags=--allow-prerelease"; echo "test=true"; } >> "$GITHUB_OUTPUT" ;;
+            *)   { echo "branch=update-metadata"; echo "root=backend/app/constants/update_root.json"; echo "flags="; echo "test=false"; } >> "$GITHUB_OUTPUT" ;;
+          esac
+          if [ -f "$(grep '^root=' "$GITHUB_OUTPUT" | cut -d= -f2)" ]; then echo "enabled=true" >> "$GITHUB_OUTPUT"; else echo "::notice::No update root file for this channel: signed update metadata is not published."; echo "enabled=false" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v6
+        if: steps.channel.outputs.enabled == 'true'
+        with:
+          ref: ${{ steps.channel.outputs.branch }}
+          path: metadata
+
+      - uses: actions/setup-python@v6
+        if: steps.channel.outputs.enabled == 'true'
+        with:
+          python-version: "3.13"
+
+      - name: Publish the signed update metadata
+        if: steps.channel.outputs.enabled == 'true'
+        env:
+          UPDATE_SIGNING_KEY: ${{ steps.channel.outputs.test == 'true' && secrets.UPDATE_SIGNING_KEY_TEST || secrets.UPDATE_SIGNING_KEY }}
+          UPDATE_DEPLOY_KEY: ${{ secrets.UPDATE_DEPLOY_KEY }}
+        run: |
+          pip install --quiet -r backend/requirements.txt
+          python scripts/update/ci_tool.py add-release --dir metadata --version "$GITHUB_REF_NAME" ${{ steps.channel.outputs.flags }} \
+            dist/cuadra-windows-x64.zip dist/cuadra-macos-arm64.tar.gz dist/cuadra-linux-x64.tar.gz
+          scripts/update/push_metadata.sh metadata "${{ steps.channel.outputs.branch }}" "Publish $GITHUB_REF_NAME"

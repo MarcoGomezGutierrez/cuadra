@@ -21,26 +21,39 @@ export function useLoad<T>(loader: () => Promise<T>, deps: unknown[]) {
   return { data, error, reload, setData }
 }
 
-export const Alert = ({ kind = 'error', children }: { kind?: 'error' | 'info' | 'success'; children: ReactNode }) =>
+export type NoticeKind = 'error' | 'warning' | 'info' | 'success'
+
+export const Alert = ({ kind = 'error', children }: { kind?: NoticeKind; children: ReactNode }) =>
   children ? <div className={`alert ${kind}`} role={kind === 'error' ? 'alert' : 'status'}>{children}</div> : null
 
-/** Segundos que dura un aviso pasajero: el de éxito o informativo, y el de error (más largo, para dar tiempo a leerlo). */
-export const NOTICE_SECONDS = 5
-export const ERROR_NOTICE_SECONDS = 10
+/** Segundos que dura un aviso pasajero: el de éxito, informativo o de advertencia, y el de error (más largo, para dar tiempo a leerlo). */
+const NOTICE_SECONDS = 5
+const ERROR_NOTICE_SECONDS = 10
+const noticeSeconds = (kind: NoticeKind) => (kind === 'error' ? ERROR_NOTICE_SECONDS : NOTICE_SECONDS)
 
-// Aviso que se puede cerrar y, si se da una duración, se cierra solo con una barra que cuenta el tiempo.
-export function Dismissible({ kind = 'info', seconds, onClose, children }: { kind?: 'error' | 'info' | 'success'; seconds?: number; onClose: () => void; children: ReactNode }) {
+/** EL aviso pasajero de la aplicación (resultado de una acción: guardado, comprobado, error al guardar…).
+ *  Se cierra solo con una barra que cuenta el tiempo, se detiene mientras el ratón o el foco están encima y se cierra a mano con la ×.
+ *  Los avisos pasajeros se hacen siempre con este componente y siempre con la misma duración (según el tipo: éxito, información,
+ *  advertencia o error): `Alert` es solo para el estado fijo de una pantalla. Regla J de CLAUDE.md. */
+export function Dismissible({ kind = 'info', onClose, className = '', children }: { kind?: NoticeKind; onClose: () => void; className?: string; children: ReactNode }) {
+  const seconds = noticeSeconds(kind)
+  const [paused, setPaused] = useState(false)
+  const left = useRef((seconds ?? 0) * 1000)
   useEffect(() => {
-    if (!seconds) return
-    const timer = window.setTimeout(onClose, seconds * 1000)
-    return () => window.clearTimeout(timer)
+    if (paused) return
+    const since = Date.now()
+    const timer = window.setTimeout(onClose, left.current)
+    return () => { window.clearTimeout(timer); left.current -= Date.now() - since } // al pausar se guarda lo que falta
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seconds])
+  }, [seconds, paused])
   return (
-    <div className={`alert ${kind} dismissible`} role={kind === 'error' ? 'alert' : 'status'}>
+    <div
+      className={`alert ${kind} dismissible ${paused ? 'paused' : ''} ${className}`} role={kind === 'error' ? 'alert' : 'status'}
+      onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}
+    >
       <div className="alert-body">{children}</div>
       <button type="button" className="alert-close" aria-label={t.common.close} title={t.common.close} onClick={onClose}>×</button>
-      {seconds && <span className="alert-timer" style={{ animationDuration: `${seconds}s` }} />}
+      <span className="alert-timer" style={{ animationDuration: `${seconds}s` }} />
     </div>
   )
 }
@@ -209,5 +222,75 @@ export function IssueHours({ issues, base, empty }: { issues: Issue[]; base: str
       ))}
       <li className="issue-total"><span>{t.common.total}</span><strong>{hm(total)}</strong></li>
     </ul>
+  )
+}
+
+/** Arrastrar archivos desde el explorador sobre la pantalla. Solo reacciona cuando lo que se arrastra son archivos, y por eso
+ * también evita que el navegador abra el PDF si se suelta fuera de lo previsto. `state` es 'idle' mientras no se arrastra nada,
+ * 'accept' si algún archivo es del tipo pedido y 'reject' si ninguno lo es (el tipo se conoce ya al arrastrar, no al soltar). */
+export type DropState = 'idle' | 'accept' | 'reject'
+
+export function useFileDrop(mime: string, onFiles: (files: File[]) => void, enabled = true): DropState {
+  const [state, setState] = useState<DropState>('idle')
+  const handler = useRef(onFiles)
+  handler.current = onFiles
+  useEffect(() => {
+    let depth = 0 // dragenter/dragleave también saltan al pasar por cada elemento interior
+    const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files')
+    const rejected = (e: DragEvent) => {
+      const files = Array.from(e.dataTransfer?.items ?? []).filter((i) => i.kind === 'file')
+      return files.length > 0 && files.every((i) => i.type !== '' && i.type !== mime)
+    }
+    const reset = () => { depth = 0; setState('idle') }
+    const enter = (e: DragEvent) => {
+      if (!hasFiles(e)) return
+      depth += 1
+      setState(enabled ? (rejected(e) ? 'reject' : 'accept') : 'idle')
+    }
+    const over = (e: DragEvent) => {
+      if (!hasFiles(e)) return
+      e.preventDefault() // sin esto el navegador no deja soltar
+      if (e.dataTransfer) e.dataTransfer.dropEffect = enabled && !rejected(e) ? 'copy' : 'none'
+    }
+    const leave = (e: DragEvent) => { if (hasFiles(e) && (depth -= 1) <= 0) reset() }
+    const drop = (e: DragEvent) => {
+      if (!hasFiles(e)) return
+      e.preventDefault()
+      const files = Array.from(e.dataTransfer?.files ?? [])
+      reset()
+      if (enabled && files.length) handler.current(files)
+    }
+    window.addEventListener('dragenter', enter)
+    window.addEventListener('dragover', over)
+    window.addEventListener('dragleave', leave)
+    window.addEventListener('drop', drop)
+    window.addEventListener('dragend', reset)
+    return () => {
+      window.removeEventListener('dragenter', enter)
+      window.removeEventListener('dragover', over)
+      window.removeEventListener('dragleave', leave)
+      window.removeEventListener('drop', drop)
+      window.removeEventListener('dragend', reset)
+    }
+  }, [mime, enabled])
+  return state
+}
+
+/** La capa que enseña que se puede soltar: borde discontinuo alrededor de la zona de trabajo y un velo transparente. */
+export function DropOverlay({ state, title, hint, rejectTitle, rejectHint }: { state: DropState; title: string; hint: string; rejectTitle: string; rejectHint: string }) {
+  if (state === 'idle') return null
+  const reject = state === 'reject'
+  return (
+    <div className={`drop-overlay${reject ? ' reject' : ''}`} role="status" aria-live="polite">
+      <div className="drop-card">
+        <span className="drop-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            {reject ? <><circle cx="12" cy="12" r="9" /><path d="M5.6 5.6l12.8 12.8" /></> : <><path d="M12 16V4" /><path d="M7 9l5-5 5 5" /><path d="M5 20h14" /></>}
+          </svg>
+        </span>
+        <strong>{reject ? rejectTitle : title}</strong>
+        <span>{reject ? rejectHint : hint}</span>
+      </div>
+    </div>
   )
 }

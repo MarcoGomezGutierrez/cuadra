@@ -28,7 +28,7 @@ RANGE_KINDS = {"festivo": "holiday", "vacaciones": "vacation", "sin tiempo teór
 WEEKDAY = r"(?:Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo)"
 SHORT = r"(?:Lun|Mar|Mié|Jue|Vie|Sáb|Dom)"
 DURATION = r"[+-]?\d+:\d{2}h"
-BREAK = r"(?:—|\d+:\d{2}h)"
+BREAK = r"(?:—|\d+:\d{2}h|\d+ min)"   # el descanso del día: vacío, o el tiempo de las pausas en horas o en minutos
 
 TITLE = re.compile(r"^Resumen de tiempo trabajado$")
 PERIOD = re.compile(r"^Del (\d{1,2}) de (\w+)(?: de (\d{4}))? al (\d{1,2}) de (\w+)(?: de (\d{4}))?$")
@@ -42,6 +42,11 @@ SEGMENT_ROW = re.compile(
     rf"^Trabajo - (.+?) (\d{{2}}:\d{{2}}) / (\d{{2}}:\d{{2}}|—) {BREAK} ({DURATION}) (.+)$")
 RANGE_START = re.compile(rf"^{SHORT} (\d{{2}})(?: – {SHORT} (\d{{2}}))?\s*$", re.IGNORECASE)
 RANGE_KIND = re.compile(r"^(.+?)(?: · (\d+) días?)? —(?: —){4}$")
+# Fichajes que no son trabajo: pausas («Descanso - Comida (no remunerado) 14:02 / 14:30 27 min — Web»). No cuentan como horas.
+REST_ROW = re.compile(rf"^Descanso - (.+?) \d{{2}}:\d{{2}} / (?:\d{{2}}:\d{{2}}|—) (?:{DURATION}|\d+ min) (?:—|{DURATION}) (.+)$")
+# Un día sin fichajes cuyo tipo va en la línea siguiente («Huelga (no remunerado) (08:45) — — 00:00h — 00:00h»).
+DAY_ONLY = re.compile(rf"^{WEEKDAY} (\d{{2}})/(\d{{2}})(?:/(\d{{4}}))?$")
+STRIKE_ROW = re.compile(rf"^Huelga \(no remunerado\) \(\d{{2}}:\d{{2}}\) —(?: —)* {DURATION} — {DURATION}$")
 STARTS_LIKE_DAY = re.compile(rf"^(?:{WEEKDAY}|{SHORT}) \d{{2}}")
 
 
@@ -149,8 +154,14 @@ def read_header(lines: list[str], year: int) -> dict:
 def read_days(lines: list[str], start: date) -> list[ParsedDay]:
     days: list[ParsedDay] = []
     pending: list[date] | None = None  # días de un rango a la espera de su línea «Festivo · 2 días»
+    lone: date | None = None  # día sin fichajes a la espera de su línea «Huelga (no remunerado)»
     for line in lines:
-        if pending is not None:
+        if lone is not None:
+            if not STRIKE_ROW.match(line):
+                raise changed(f"«{line[:40]}»")
+            days.append(ParsedDay(day=lone, kind="strike"))  # Sesame ya no cuenta su tiempo teórico ni lo trabajado
+            lone = None
+        elif pending is not None:
             kind_match = RANGE_KIND.match(line)
             if not kind_match:
                 raise changed(f"«{line[:40]}»")
@@ -167,6 +178,9 @@ def read_days(lines: list[str], start: date) -> list[ParsedDay]:
                                theoretical=minutes(theoretical), first_in=clock(enter), last_out=clock(leave),
                                mode=mode_of(mode), open=leave == "—")
             days.append(parsed)
+        elif REST_ROW.match(line):
+            if not days:
+                raise changed(f"«{line[:40]}»")
         elif (seg := SEGMENT_ROW.match(line)):
             if not days:
                 raise changed(f"«{line[:40]}»")
@@ -179,8 +193,12 @@ def read_days(lines: list[str], start: date) -> list[ParsedDay]:
                 pending = [date(start.year, start.month, n) for n in range(first, last + 1)]
             except ValueError:
                 raise changed(f"«{line[:40]}»") from None
+        elif (only := DAY_ONLY.match(line)):
+            lone = make_date(int(only.group(3) or start.year), int(only.group(2)), int(only.group(1)))
         elif STARTS_LIKE_DAY.match(line):
             raise changed(f"«{line[:40]}»")  # parece una fila de día pero no se entiende
+    if lone is not None:
+        raise changed(tr("un día sin su tipo", "a day without its type"))
     if pending is not None:  # el documento acaba antes de la línea que dice qué tipo de días son
         raise changed(tr("un rango de días sin su tipo", "a range of days without its type"))
     return days
