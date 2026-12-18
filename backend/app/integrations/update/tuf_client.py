@@ -41,9 +41,21 @@ def _generation(raw: bytes) -> int | None:
         return None
 
 
+def _same_chain(state_dir: Path, embedded_root: bytes) -> bool:
+    """False solo si el estado guardado ya tiene una raíz con el mismo número que la de la app y es otra distinta: son
+    cadenas de confianza diferentes (por ejemplo, el estado que dejó el canal de pruebas). Una app antigua de la misma
+    cadena sí coincide con lo guardado, así que nunca puede devolver la confianza a una clave ya revocada."""
+    try:
+        shipped = Metadata.from_bytes(embedded_root).signed
+        known = state_dir / "root_history" / f"{shipped.version}.root.json"
+        return not known.exists() or Metadata.from_bytes(known.read_bytes()).signed.to_dict() == shipped.to_dict()
+    except (OSError, ValueError, KeyError, AttributeError, DeserializationError):
+        return True
+
+
 def _bootstrap(state_dir: Path, embedded_root: bytes) -> bytes | None:
     """La raíz inicial, solo si hace falta: la guardada manda, salvo que la de la app sea de una línea de claves más
-    nueva (el propietario empezó de cero tras perder la clave raíz y se reinstaló a mano)."""
+    nueva (el propietario empezó de cero tras perder la clave raíz y se reinstaló a mano) o de otra cadena de confianza."""
     local = state_dir / "root.json"
     try:
         saved = _generation(local.read_bytes()) if local.exists() else None
@@ -53,7 +65,7 @@ def _bootstrap(state_dir: Path, embedded_root: bytes) -> bytes | None:
         _reset(state_dir)
         return embedded_root
     shipped = _generation(embedded_root)
-    if shipped is not None and shipped > saved:
+    if (shipped is not None and shipped > saved) or not _same_chain(state_dir, embedded_root):
         _reset(state_dir)
         return embedded_root
     return None
