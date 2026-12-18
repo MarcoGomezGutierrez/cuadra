@@ -7,8 +7,6 @@ on:
   schedule:
     - cron: "23 3 * * *"
   workflow_dispatch:
-  push:
-    branches: [feature/self-update]   # TEMPORARY, to try the workflow before it reaches the default branch. Remove before merging.
 
 permissions:
   contents: write
@@ -23,8 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The temporary push trigger may only touch the test channel, never the production key.
-        channel: ${{ github.event_name == 'push' && fromJSON('["test"]') || fromJSON('["prod","test"]') }}
+        channel: [prod, test]
     steps:
       - uses: actions/checkout@v6
       - name: Find the metadata of this channel
