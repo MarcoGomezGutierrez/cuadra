@@ -180,19 +180,31 @@ def test_an_app_with_a_newer_key_line_starts_over_instead_of_trusting_the_old_st
         started_over.stop()
 
 
-def test_the_same_key_line_is_never_replaced_by_the_apps_root(update_repo, tmp_path):
-    """Un repositorio con otras claves pero la misma generación no se acepta con un estado ya guardado."""
+def test_a_state_left_by_another_trust_chain_is_discarded(update_repo, tmp_path):
+    """El estado que dejó el canal de pruebas no debe atascar la app de producción: su raíz es otra cadena, no una versión nueva."""
     update_repo.release("2.2.0")
     state = update_repo.fresh_state()
     assert check(update_repo, state).version == "2.2.0"
-    impostor = type(update_repo)(tmp_path / "impostor")
+    production = type(update_repo)(tmp_path / "production")
     try:
-        impostor.release("9.9.9", content=b"malicious")
-        with pytest.raises(AppError) as error:
-            check(impostor, state, root=impostor.first_root)
-        assert error.value.code == "update_unverified"
+        production.release("3.0.0")
+        assert check(production, state, root=production.first_root).version == "3.0.0"
+        assert check(production, state, root=production.first_root).version == "3.0.0"   # y ya queda como estado propio
     finally:
-        impostor.stop()
+        production.stop()
+
+
+def test_an_older_app_of_the_same_chain_keeps_the_saved_state_so_a_revoked_key_stays_revoked(update_repo):
+    update_repo.release("2.2.0")
+    state = update_repo.fresh_state()
+    first_root = update_repo.first_root
+    assert check(update_repo, state, root=first_root).version == "2.2.0"
+    leaked, new_ci, new_root = leak_and_revoke(update_repo)
+    tufkit.publish_root(update_repo.dir, new_root, new_ci)
+    update_repo.release("2.2.1", signer=new_ci)
+    assert check(update_repo, state, root=first_root).version == "2.2.1"
+    update_repo.release("9.9.9", content=b"malicious", signer=leaked)
+    refused(update_repo, "update_unverified", state=state, root=first_root)   # la raíz 1 de la app no devuelve la confianza a la clave revocada
 
 
 def test_a_corrupt_local_state_is_discarded(update_repo):
