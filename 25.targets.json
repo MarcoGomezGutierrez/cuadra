@@ -1,0 +1,76 @@
+{
+ "signatures": [
+  {
+   "keyid": "f91d315e40398a38e2cc567ccdf08001cecbabd34b475e45f7f058b73bc0c4ac",
+   "sig": "4ac36616e9a49eb9de8681fe83c1105d50c4b7c8f924b162694c5ecc1b600639733a9a6dc38adcf167c339ecc197a7f77fb818189b7a3ab27865c6471d6c3c0e"
+  }
+ ],
+ "signed": {
+  "_type": "targets",
+  "expires": "2027-01-16T15:27:40Z",
+  "spec_version": "1.0.31",
+  "targets": {
+   "2.2.0-rc5/cuadra-linux-x64.tar.gz": {
+    "hashes": {
+     "sha256": "2e4844334fdbb487fc3be8393177c0220eb6a4c5ea7a57c708b56e06bb5a94de"
+    },
+    "length": 53816700
+   },
+   "2.2.0-rc5/cuadra-macos-arm64.tar.gz": {
+    "hashes": {
+     "sha256": "a3e592e7085760db6c15156d9e138b5e7fa81dfa13ce6cb74d230e6fd7635e90"
+    },
+    "length": 42040175
+   },
+   "2.2.0-rc5/cuadra-windows-x64.zip": {
+    "hashes": {
+     "sha256": "a00c1098b2b7d64a1fb63abb9baad774032224f59cb497bb573283ce1070b95f"
+    },
+    "length": 45291553
+   },
+   "2.2.0-rc6/cuadra-linux-x64.tar.gz": {
+    "hashes": {
+     "sha256": "daa2a9a9589de9879d4aebfb649ebb0056201135b89e5634041600b0948e8cd3"
+    },
+    "length": 53821075
+   },
+   "2.2.0-rc6/cuadra-macos-arm64.tar.gz": {
+    "hashes": {
+     "sha256": "f057f89d9910cdf1d0e5d9b805f73e3851d4cab93f955ff865158698381ca41d"
+    },
+    "length": 42040475
+   },
+   "2.2.0-rc6/cuadra-windows-x64.zip": {
+    "hashes": {
+     "sha256": "981de0937ec8c23798f6157ea755143682ed78307539bfad538390c17295d5ff"
+    },
+    "length": 45294184
+   },
+   "2.2.0-rc7/cuadra-linux-x64.tar.gz": {
+    "hashes": {
+     "sha256": "91870b5ae213363e7ee54860ebef7111226a7622c0808ad706823e1695b6d18e"
+    },
+    "length": 53804680
+   },
+   "2.2.0-rc7/cuadra-macos-arm64.tar.gz": {
+    "hashes": {
+     "sha256": "2be317bb43444449eedb6ebc21dabb704a65bfee8502f86a9a8a508efee9784d"
+    },
+    "length": 42017317
+   },
+   "2.2.0-rc7/cuadra-windows-x64.zip": {
+    "hashes": {
+     "sha256": "6b86afb88c4e9c5ced76e6edf0438f7cdd154527c6526b1a65beae3dc5cd8aa6"
+    },
+    "length": 45296553
+   },
+   "latest.json": {
+    "hashes": {
+     "sha256": "07b55273accfbc7262a1090bf35812bea6645a6db7b9eb17a35dff3905cc8db2"
+    },
+    "length": 24
+   }
+  },
+  "version": 25
+ }
+}
