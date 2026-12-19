@@ -1,0 +1,40 @@
+{
+ "signatures": [
+  {
+   "keyid": "65ed574ac70fab827d6c97e137cfaebcbb2291321ecdb210b3487a62f2852022",
+   "sig": "b8fffcc6af4439bc9bdb86e8e561ea2e783b56f3162d2f87cd40499a06b1ffbd0573ffa69a5a9bd9a3c883e6b5df87aae895ca0bf287d9ceb6067b657c830c06"
+  }
+ ],
+ "signed": {
+  "_type": "targets",
+  "expires": "2027-01-17T07:33:55Z",
+  "spec_version": "1.0.31",
+  "targets": {
+   "2.2.0/cuadra-linux-x64.tar.gz": {
+    "hashes": {
+     "sha256": "902d9f8673f7f83ad9c5037e3b2f735ab17e54ece7acc0473ad4f1e51d85211e"
+    },
+    "length": 53792128
+   },
+   "2.2.0/cuadra-macos-arm64.tar.gz": {
+    "hashes": {
+     "sha256": "60a9b3317c3323ad8ead74f8a7d13454eed8157c7b5b98fb6c740cf1e0c6601c"
+    },
+    "length": 42012364
+   },
+   "2.2.0/cuadra-windows-x64.zip": {
+    "hashes": {
+     "sha256": "ccf4ef5889d55ee4abf6966a6daef635bcb19c018bc0984baeb127b507451d7a"
+    },
+    "length": 45297939
+   },
+   "latest.json": {
+    "hashes": {
+     "sha256": "bcdc0a4f69f3e0a387395fb2861eae37424a1d647e0ead70f0f450c4bfa1aba6"
+    },
+    "length": 20
+   }
+  },
+  "version": 2
+ }
+}
