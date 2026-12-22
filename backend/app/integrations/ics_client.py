@@ -1,7 +1,7 @@
 """Lectura mínima de calendarios ICS para importar vacaciones y ausencias (eventos de día completo)."""
 import re
 from datetime import date, datetime, timedelta
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlunparse
 
 import httpx
 
@@ -13,16 +13,23 @@ ALLOWED_HOSTS = ("outlook.office365.com", "outlook.office.com", "outlook.live.co
 
 
 def check_url(url: str) -> str:
+    """La dirección que se va a descargar, reconstruida: el servidor sale de la lista y nunca del texto escrito."""
     url = re.sub(r"^webcal://", "https://", url.strip())
-    parsed = urlparse(url)
-    if parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS:
-        raise AppError(422, tr("Solo se admiten enlaces https publicados desde Outlook o Google Calendar.", "Only https links published from Outlook or Google Calendar are accepted."))
-    return url
+    refused = AppError(422, tr("Solo se admiten enlaces https publicados desde Outlook o Google Calendar.", "Only https links published from Outlook or Google Calendar are accepted."))
+    try:
+        parsed = urlparse(url)
+        port = parsed.port
+    except ValueError as exc:
+        raise refused from exc
+    host = next((allowed for allowed in ALLOWED_HOSTS if allowed == parsed.hostname), None)
+    if parsed.scheme != "https" or host is None or parsed.username or parsed.password or port not in (None, 443):
+        raise refused
+    return urlunparse(("https", host, parsed.path, "", parsed.query, ""))
 
 
 def download(url: str) -> str:
     try:
-        response = httpx.get(check_url(url), timeout=30)
+        response = httpx.get(check_url(url), timeout=30, follow_redirects=False)
         response.raise_for_status()
     except httpx.HTTPError as exc:
         raise AppError(502, tr("No se ha podido descargar el calendario.", "The calendar could not be downloaded.")) from exc
