@@ -132,6 +132,8 @@ def test_web_files_are_served_and_unknown_routes_fall_back_to_index(tmp_path):
     assert c.get("/api/unknown").status_code == 404
     assert "secret" not in c.get("/..%2fsecret.txt").text
     assert "secret" not in c.get("/../secret.txt").text
+    assert c.get("/%00").text == "<html>app</html>" and c.get("/assets/%00.js").text == "<html>app</html>"
+    assert "secret" not in c.get("/assets/..%2f..%2fsecret.txt").text and "secret" not in c.get("/%2fetc%2fpasswd").text
 
 
 def test_manual_backup_is_a_consistent_copy(tmp_path, monkeypatch):
