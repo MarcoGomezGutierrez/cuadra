@@ -438,7 +438,21 @@ const en: Dictionary = {
   },
   config: {
     title: 'Configuration',
-    tabs: { jira: 'Jira', workday: 'Working time', days: 'Holidays and leave', planning: 'Planning', telework: 'Telework', preferences: 'Preferences', updates: 'Updates', security: 'Security' },
+    tabs: { jira: 'Jira', workday: 'Working time', days: 'Holidays and leave', planning: 'Planning', telework: 'Telework', preferences: 'Preferences', updates: 'Updates', transfer: 'Export and import', security: 'Security' },
+    transfer: {
+      exportTitle: 'Export', exportHelp: 'Saves your settings, projects, calendar, telework, attendance and Jira hours in a file to take them to another computer. The login password is not included.',
+      password: 'File password (optional)', passwordSet: 'The Jira token and personal links will be encrypted with this password. Write it down: without it they cannot be recovered.', passwordEmpty: 'Without a password the file does not carry the Jira token or the personal links: you will have to enter them again.',
+      export: 'Export', exporting: 'Exporting…', exported: 'File exported, with the secrets encrypted.', exportedNoSecrets: 'File exported, without the secrets.',
+      importTitle: 'Import', importHelp: 'Choose a file exported from Cuadra. You will see what it carries before anything changes.', file: 'Exported file',
+      fileInfo: (name, date, version) => `${name} · exported on ${date}${version ? ` with version ${version}` : ''}`,
+      filePassword: 'File password', check: 'Check', passwordOk: 'Password correct', passwordBad: 'Password incorrect', secretsLocked: 'The file carries the Jira token and personal links, encrypted. Enter its password to bring them; without it everything else is imported.', secretsOpen: 'The password is correct: the Jira token and the personal links will be brought too.',
+      what: 'What', inFile: 'In the file', here: 'Here now', wouldAdd: 'Would be added', wouldReplace: 'Would remain',
+      rows: { projects: 'Projects', special_periods: 'Reduced-hours periods', days_off: 'Calendar days', telework_phases: 'Telework phases', attendance_months: 'Attendance months', worklogs: 'Jira hours', settings: 'Settings' },
+      mode: 'How to import', modes: { merge: 'Merge', replace: 'Replace' },
+      modesHelp: { merge: 'Adds what does not exist here and leaves what you already have as it is. Nothing is overwritten.', replace: 'Replaces everything on this computer with the file. A backup is made first. Your login password does not change.' },
+      import: 'Import', importing: 'Importing…', confirmTitle: 'Replace the data on this computer?', confirmText: 'The projects, calendar, telework, attendance and Jira hours of this computer will be deleted and replaced by those of the file. A backup is saved first.', confirmReplace: 'Replace',
+      doneMerge: (n) => `Imported: ${n} new items added.`, doneReplace: (n) => `Imported: the data was replaced with the file's (${n} items).`,
+    },
     jira: {
       title: 'Jira connection', help: 'Read only. The token is stored encrypted and never shown again.',
       url: 'Jira URL', email: 'Atlassian email', token: 'API token', keep: 'Saved · leave empty to keep it',
