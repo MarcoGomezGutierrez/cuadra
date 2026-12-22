@@ -8,6 +8,7 @@ import { Alert, ConfirmDialog, Dismissible, Page, useLoad } from '../ui'
 import { Offer, OfferHeader, useInstaller } from '../UpdateDialog'
 import { useUpdate } from '../UpdateProvider'
 import TeleworkTab from './TeleworkConfig'
+import TransferTab from './TransferConfig'
 import YearCalendar from './YearCalendar'
 
 type Notify = (kind: 'error' | 'success', text: string) => void
@@ -294,10 +295,10 @@ function UpdatesTab({ notify }: Props) {
   )
 }
 
-const TABS = { jira: JiraTab, workday: WorkdayTab, days: DaysOffTab, planning: PlanningTab, telework: TeleworkTab, preferences: PreferencesTab, updates: UpdatesTab, security: SecurityTab } as const
+const TABS = { jira: JiraTab, workday: WorkdayTab, days: DaysOffTab, planning: PlanningTab, telework: TeleworkTab, preferences: PreferencesTab, updates: UpdatesTab, transfer: TransferTab, security: SecurityTab } as const
 
 /** Cada pestaña tiene su dirección (/configuracion/jira…): se puede enlazar y sobrevive a recargar la página. */
-const SLUGS = { jira: 'jira', workday: 'jornada', days: 'dias', planning: 'planificacion', telework: 'teletrabajo', preferences: 'preferencias', updates: 'actualizaciones', security: 'seguridad' } as const
+const SLUGS = { jira: 'jira', workday: 'jornada', days: 'dias', planning: 'planificacion', telework: 'teletrabajo', preferences: 'preferencias', updates: 'actualizaciones', transfer: 'transferencia', security: 'seguridad' } as const
 const tabOf = (slug?: string) => (Object.keys(SLUGS) as (keyof typeof TABS)[]).find((key) => SLUGS[key] === slug)
 
 export default function Config() {

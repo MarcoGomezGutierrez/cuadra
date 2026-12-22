@@ -437,7 +437,21 @@ const es = {
   },
   config: {
     title: 'Configuración',
-    tabs: { jira: 'Jira', workday: 'Jornada', days: 'Festivos y vacaciones', planning: 'Planificación', telework: 'Teletrabajo', preferences: 'Preferencias', updates: 'Actualizaciones', security: 'Seguridad' },
+    tabs: { jira: 'Jira', workday: 'Jornada', days: 'Festivos y vacaciones', planning: 'Planificación', telework: 'Teletrabajo', preferences: 'Preferencias', updates: 'Actualizaciones', transfer: 'Exportar e importar', security: 'Seguridad' },
+    transfer: {
+      exportTitle: 'Exportar', exportHelp: 'Guarda en un archivo tus ajustes, proyectos, calendario, teletrabajo, fichajes y horas de Jira para llevarlos a otro equipo. La contraseña de acceso no se incluye.',
+      password: 'Contraseña del archivo (opcional)', passwordSet: 'El token de Jira y los enlaces personales irán cifrados con esta contraseña. Apúntala: sin ella no se pueden recuperar.', passwordEmpty: 'Sin contraseña, el archivo no lleva el token de Jira ni los enlaces personales: tendrás que escribirlos de nuevo.',
+      export: 'Exportar', exporting: 'Exportando…', exported: 'Archivo exportado, con los secretos cifrados.', exportedNoSecrets: 'Archivo exportado, sin los secretos.',
+      importTitle: 'Importar', importHelp: 'Elige un archivo exportado desde Cuadra. Antes de cambiar nada verás qué trae.', file: 'Archivo exportado',
+      fileInfo: (name: string, date: string, version: string) => `${name} · exportado el ${date}${version ? ` con la versión ${version}` : ''}`,
+      filePassword: 'Contraseña del archivo', check: 'Comprobar', passwordOk: 'Contraseña correcta', passwordBad: 'Contraseña incorrecta', secretsLocked: 'El archivo lleva el token de Jira y enlaces personales cifrados. Escribe su contraseña para traerlos; sin ella se importa todo lo demás.', secretsOpen: 'La contraseña es correcta: se traerán también el token de Jira y los enlaces personales.',
+      what: 'Qué', inFile: 'En el archivo', here: 'Ahora aquí', wouldAdd: 'Se añadiría', wouldReplace: 'Quedaría',
+      rows: { projects: 'Proyectos', special_periods: 'Periodos de jornada reducida', days_off: 'Días de calendario', telework_phases: 'Fases de teletrabajo', attendance_months: 'Meses de fichajes', worklogs: 'Horas de Jira', settings: 'Ajustes' },
+      mode: 'Cómo importar', modes: { merge: 'Fusionar', replace: 'Reemplazar' },
+      modesHelp: { merge: 'Añade lo que no existe aquí y deja lo que ya tienes tal cual. Nada se sobrescribe.', replace: 'Sustituye todo lo de este equipo por lo del archivo. Antes se hace una copia de seguridad. Tu contraseña de acceso no cambia.' },
+      import: 'Importar', importing: 'Importando…', confirmTitle: '¿Reemplazar los datos de este equipo?', confirmText: 'Se borrarán los proyectos, el calendario, el teletrabajo, los fichajes y las horas de Jira de este equipo y se sustituirán por los del archivo. Se guarda antes una copia de seguridad.', confirmReplace: 'Reemplazar',
+      doneMerge: (n: number) => `Importado: ${n} elementos nuevos añadidos.`, doneReplace: (n: number) => `Importado: se han sustituido los datos por los del archivo (${n} elementos).`,
+    },
     jira: {
       title: 'Conexión con Jira', help: 'Solo lectura. El token se guarda cifrado y no vuelve a mostrarse.',
       url: 'URL de Jira', email: 'Email de Atlassian', token: 'API token', keep: 'Guardado · déjalo vacío para conservarlo',

@@ -147,3 +147,9 @@ export type TeleworkRange = TeleworkBucket & {
   status: 'ok' | 'warn' | 'over'; far_below: boolean; buckets: TeleworkBucket[]; segments: TeleworkSegment[]; varies: boolean
 }
 export type AttendanceLabels = { unknown: { label: string; segments: number }[]; known: { label: string; classification: 'telework' | 'onsite' }[] }
+
+export type TransferSummary = {
+  exported_at: string; app_version: string; has_secrets: boolean; secrets_opened: boolean
+  tables: Record<string, { file: number; current: number; added: number; skipped: number }>
+}
+export type TransferResult = { mode: 'merge' | 'replace'; backup: string; added: Record<string, number>; skipped: Record<string, number> }
