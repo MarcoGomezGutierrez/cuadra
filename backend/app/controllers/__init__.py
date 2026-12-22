@@ -13,6 +13,7 @@ from app.controllers import (
     project_controller,
     settings_controller,
     telework_controller,
+    transfer_controller,
     update_controller,
 )
 
@@ -26,5 +27,6 @@ routers: list[APIRouter] = [
     calendar_controller.router,
     attendance_controller.router,
     telework_controller.router,
+    transfer_controller.router,
     update_controller.router,
 ]
